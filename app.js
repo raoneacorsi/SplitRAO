@@ -346,7 +346,7 @@ async function selecionarGrupoParaNovoGasto(grupoEscolhido) {
 }
 
 async function aoClicarNovoGastoNaHome() {
-  const gruposAtivos = getGruposOrdenados();
+  const gruposAtivos = getGruposOrdenados().filter(g=>!grupoArquivado(g.id));
 
   if (gruposAtivos.length === 0) {
     const grupoCriado = await criarNovoGrupo();
@@ -1177,6 +1177,7 @@ function assinarGrupoAtivo(groupId) {
       const norm = normalizarEstruturaGrupo(groupId, data);
       state.grupos[groupId] = sobreporFila(norm,filaOffline);
       cloudGroupsCache[groupId] = norm;
+      void verificarArquivosAutomaticos(groupId);
       salvarEstadoLocal();
       if (state.grupoAtivoId === groupId) {
         renderTudo();
@@ -1296,6 +1297,8 @@ function assinarPerfilUsuario(uid) {
       renderTudo();
     }
     contaAplicarPerfil(data);
+    renderSeletorGrupos();
+    void verificarArquivosAutomaticos();
     const groupIds = Array.isArray(data.groupIds) ? data.groupIds : [];
     let mudouLista = false;
 
@@ -1608,7 +1611,9 @@ function initAuthListeners() {
 
 async function processarSessaoAuth(user) {
     contaPrefs = {};
+    arquivoExpandido=false; arquivoUltimaVerificacao=0; arquivoUidVerificacao=null;
     contaSessao++;
+    arqEl("modal-arquivar").classList.add("hidden"); arqEl("modal-arquivados").classList.add("hidden");
     contaEl('modal-conta').classList.add('hidden');
     contaEl('modal-conta-senha').classList.add('hidden');
     contaEl('modal-conta-excluir').classList.add('hidden');
@@ -1647,7 +1652,8 @@ async function processarSessaoAuth(user) {
         await carregarGruposDoUsuario(userData);
         servidorConfirmado=true; atualizarStatusOffline();
         contaAplicarPerfil(userData);
-        renderAuthUI();
+        renderAuthUI(); renderSeletorGrupos();
+        void verificarArquivosAutomaticos();
         assinarPerfilUsuario(currentUser.uid);
         void sincronizarOffline();
         await processarConviteDaURL();
@@ -1909,7 +1915,7 @@ function anexarDragReordenacaoGrupo(itemEl, grupoId, listaEl) {
     if (g.ativo) {
       setTimeout(() => { bloquearClick = false; }, 100);
       if (!confirmar || !itemEl.isConnected || g.ordem.every((el, i) => el === g.itens[i])) return;
-      const atuais = getGruposOrdenados();
+      const atuais = getGruposOrdenados().filter(g=>!grupoArquivado(g.id));
       const ids = g.ordem.map(el => el.dataset.groupId);
       if (atuais.length !== ids.length || atuais.some(el => !ids.includes(el.id))) return;
       const ordenados = ids.map(id => state.grupos[id]);
@@ -1945,6 +1951,60 @@ function anexarDragReordenacaoGrupo(itemEl, grupoId, listaEl) {
   }, true);
 }
 
+// Gesto lateral: o cartão mantém a rolagem vertical e a alça de reordenação.
+function anexarGestoArquivo(item, id, restaurar) {
+  const fundo = document.createElement('span');
+  fundo.className = 'arquivo-swipe-fundo';
+  fundo.setAttribute('aria-hidden', 'true');
+  fundo.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8${restaurar?'M12 18v-7m-3 3 3-3 3 3':'M9 12h6'}"/></svg><span>${escapeHTML(t(restaurar?'archiveRestore':'archiveAction'))}</span>`;
+  item.append(fundo);
+  item.classList.add('arquivo-swipe');
+  let gesto = null, bloquearAte = 0;
+  function limpar(ev, confirmar) {
+    if (!gesto || ev.pointerId !== gesto.id) return;
+    const g = gesto; gesto = null;
+    window.removeEventListener('pointermove', mover);
+    window.removeEventListener('pointerup', soltar);
+    window.removeEventListener('pointercancel', cancelar);
+    item.removeEventListener('lostpointercapture', cancelar);
+    if (item.hasPointerCapture(ev.pointerId)) item.releasePointerCapture(ev.pointerId);
+    item.classList.remove('arquivo-swipe-ativo');
+    item.style.setProperty('--arquivo-deslocamento', '0px');
+    if (g.horizontal) {
+      bloquearAte = Date.now() + 400;
+      if (confirmar && item.isConnected && g.dx >= item.clientWidth * .30) confirmarArquivo(id);
+    }
+  }
+  function mover(ev) {
+    if (!gesto || ev.pointerId !== gesto.id) return;
+    if (!item.isConnected) { limpar(ev, false); return; }
+    const dx = gesto.x - ev.clientX, dy = ev.clientY - gesto.y;
+    if (!gesto.horizontal) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (dx <= 0 || Math.abs(dy) >= dx) { limpar(ev, false); return; }
+      gesto.horizontal = true;
+      item.classList.add('arquivo-swipe-ativo');
+      item.setPointerCapture(ev.pointerId);
+    }
+    if (ev.cancelable) ev.preventDefault();
+    gesto.dx = Math.max(0, Math.min(dx, item.clientWidth * .65));
+    item.style.setProperty('--arquivo-deslocamento', `${gesto.dx}px`);
+  }
+  const soltar = ev => limpar(ev, true), cancelar = ev => limpar(ev, false);
+  item.addEventListener('pointerdown', ev => {
+    if (gesto || ev.isPrimary === false || ev.button !== 0 || ev.target.closest('.group-drag-handle')) return;
+    gesto = {id:ev.pointerId,x:ev.clientX,y:ev.clientY,dx:0,horizontal:false};
+    window.addEventListener('pointermove', mover, {passive:false});
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', cancelar);
+    item.addEventListener('lostpointercapture', cancelar);
+  });
+  item.addEventListener('click', ev => {
+    if (ev.detail !== 0 && Date.now() < bloquearAte) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+  item.addEventListener('dragstart', ev => ev.preventDefault());
+}
+
 function renderSeletorGrupos() {
   const grupo = getGrupoAtivo();
   const listaEl = document.getElementById('lista-grupos');
@@ -1952,7 +2012,7 @@ function renderSeletorGrupos() {
   if (listaEl) {
     listaEl.innerHTML = '';
 
-    getGruposOrdenados().forEach(g => {
+    getGruposOrdenados().filter(g=>!grupoArquivado(g.id)).forEach(g => {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'group-list-item';
@@ -1985,10 +2045,12 @@ function renderSeletorGrupos() {
       });
 
       anexarDragReordenacaoGrupo(item, g.id, listaEl);
+      anexarGestoArquivo(item, g.id, false);
       listaEl.appendChild(item);
     });
   }
 
+  renderArquivados();
   const nomeDestaque = document.getElementById('grupo-destaque-nome');
   if (nomeDestaque) {
     nomeDestaque.textContent = grupo.nome;
@@ -5468,6 +5530,9 @@ async function contaAbrir() {
     preencherMoedas(contaEl('conta-moeda'));
     contaEl('conta-moeda').value = MOEDAS[contaPrefs.currency] ? contaPrefs.currency : 'BRL';
     contaEl('conta-tema').value = contaPrefs.theme || 'light';
+    contaEl("conta-auto-arquivo").checked = contaPrefs.archiveAuto === true;
+    contaEl("conta-auto-dias").value = String(periodoArquivo(contaPrefs));
+    atualizarCamposArquivo();
     contaFotoRascunho = contaPrefs.photo ?? null;
     const dataCriacao = new Date(currentUser.metadata.creationTime);
     contaEl('conta-data').textContent = Number.isFinite(+dataCriacao) ? t('accountSince',{date:dataCriacao.toLocaleDateString(currentLang,{month:'long',year:'numeric'})}) : '';
@@ -5520,7 +5585,7 @@ function initMinhaConta() {
     e.preventDefault(); if (!currentUser || contaOcupada || contaEl('conta-salvar').disabled) return;
     const nomeAnterior = getNomeUsuarioEfetivo();
     const user = currentUser, nome = contaEl('conta-nome').value.trim(); if(!nome) return;
-    const prefs = {language:contaEl('conta-idioma').value,currency:contaEl('conta-moeda').value,theme:contaEl('conta-tema').value};
+    const prefs = {language:contaEl('conta-idioma').value,currency:contaEl('conta-moeda').value,theme:contaEl('conta-tema').value,archiveAuto:contaEl("conta-auto-arquivo").checked,archiveDays:Number(contaEl("conta-auto-dias").value)};
     contaOcupada = true; contaEl('conta-salvar').disabled = true;
     try {
       // Atualiza exclusivamente campos do perfil; nunca escreve groupIds ou groups.
@@ -5542,6 +5607,7 @@ function initMinhaConta() {
         renderTudo();
       }
       contaOcupada = false; contaFechar();
+      arquivoUltimaVerificacao=0; void verificarArquivosAutomaticos();
       if (falhas) alert(t('accountNameSyncError'));
     } catch(err) { contaEl('conta-status').textContent = t('accountError'); }
     finally { contaOcupada = false; contaEl('conta-salvar').disabled = false; }
@@ -5654,12 +5720,132 @@ function initMinhaConta() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',contaAplicarTema);
 }
 
+// ===== 24. ARQUIVAMENTO INDIVIDUAL =====
+let arquivoExpandido=false, arquivoOcupado=false, arquivoVerificando=false, arquivoUltimaVerificacao=0, arquivoUidVerificacao=null;
+const arqEl=id=>document.getElementById(id);
+function periodoArquivo(prefs) { return [30,60,90,180,365].includes(Number(prefs.archiveDays))?Number(prefs.archiveDays):90; }
+function grupoArquivado(id) { return ['manual','auto'].includes(contaPrefs.archivedGroups?.[id]?.mode); }
+function atualizarCamposArquivo() { arqEl('conta-auto-periodo').classList.toggle('hidden',!arqEl('conta-auto-arquivo').checked); }
+function renderArquivados() {
+  const grupos=getGruposOrdenados().filter(g=>grupoArquivado(g.id));
+  const texto=t('archiveList')+' ('+grupos.length+')';
+  arqEl('arquivados-texto').textContent=arqEl('arquivados-menu-texto').textContent=texto;
+  arqEl('arquivados-home').classList.toggle('hidden',!grupos.length);
+  if(!grupos.length) arquivoExpandido=false;
+  arqEl('arquivados-toggle').setAttribute('aria-expanded',String(arquivoExpandido));
+  arqEl('arquivados-painel').inert=!arquivoExpandido;
+  arqEl('arquivados-painel').classList.toggle('expandido',arquivoExpandido);
+  arqEl('arquivar-grupo-texto').textContent=t(grupoArquivado(state.grupoAtivoId)?'archiveRestore':'archiveAction');
+  for(const [id,modal] of [['lista-arquivados',false],['arquivados-modal-lista',true]]) {
+    const lista=arqEl(id); lista.replaceChildren();
+    if(modal && !grupos.length) lista.textContent=t('archiveEmpty');
+    for(const g of grupos) {
+      const linha=document.createElement('div'); linha.className='arquivo-linha';
+      const item=document.createElement('button'); item.type='button'; item.className='group-list-item arquivo-card';
+      const foto=g.image||g.photo||''; const saldo=getTextoSaldoUsuarioNoGrupo(g);
+      item.innerHTML=`<span class="group-list-thumb">${foto?`<img src="${escapeHTML(foto)}" alt="">`:'<span class="group-list-thumb-fallback">👥</span>'}</span><span class="group-list-info"><span class="group-list-name">${escapeHTML(g.nome)}</span><span class="group-list-balance ${saldo.classe}">${escapeHTML(saldo.texto)}</span></span><span class="group-list-chevron">›</span>`;
+      item.onclick=()=>{arqEl('modal-arquivados').classList.add('hidden'); void trocarGrupoAtivo(g.id,{abrirDetalhe:true});}; if(!modal) anexarGestoArquivo(item,g.id,true); linha.append(item);
+      if(modal) { const b=document.createElement('button'); b.type='button'; b.className='btn-secondary'; b.textContent=t('archiveRestore'); b.onclick=()=>confirmarArquivo(g.id); linha.append(b); }
+      lista.append(linha);
+    }
+  }
+}
+function confirmarArquivo(id) {
+  if(!currentUser||arquivoOcupado||!exigirOnline()||!state.grupos[id]) return;
+  const restaurar=grupoArquivado(id), g=state.grupos[id];
+  const modal=arqEl('modal-arquivar');
+  arqEl('arquivar-titulo').textContent=t(restaurar?'archiveRestore':'archiveAction');
+  arqEl('arquivar-mensagem').textContent=t(restaurar?'archiveRestoreConfirm':'archiveConfirm',{name:g.nome});
+  const saldo=calcularBalancoGrupo(g).stats[getMeParticipantName(g)]?.saldo||0;
+  arqEl('arquivar-aviso').textContent=!restaurar&&Math.abs(saldo)>0.01?t('archiveDebt',{value:formatMoney(Math.abs(saldo),moedaBase(g))}):'';
+  const b=arqEl('arquivar-confirmar'); b.textContent=t(restaurar?'archiveRestore':'archiveAction');
+  b.onclick=async()=>{
+    if(arquivoOcupado||!exigirOnline()) return;
+    arquivoOcupado=true; b.disabled=true; const uid=currentUser.uid;
+    try {
+      const prefs=await runTransaction(db,async tx=>{
+        const ref=getUserProfileRef(uid), snap=await tx.get(ref); const gs=await tx.get(getGroupDocRef(id));
+        if(!snap.exists()||!gs.exists()||!membrosReais(gs.data())[uid]||!(snap.data().groupIds||[]).includes(id)) throw new Error('Group unavailable');
+        const p=snap.data().accountPreferences||{}, atual=p.archivedGroups?.[id];
+        if(restaurar!==['manual','auto'].includes(atual?.mode)) return p;
+        const entry={mode:restaurar?'active':'manual',at:Date.now()};
+        tx.update(ref,new FieldPath('accountPreferences','archivedGroups',id),entry);
+        return {...p,archivedGroups:{...p.archivedGroups,[id]:entry}};
+      });
+      if(currentUser?.uid!==uid) return;
+      contaAplicarPerfil({accountPreferences:prefs}); modal.classList.add('hidden');
+      if(!restaurar&&telaAtiva==='detalhe'&&state.grupoAtivoId===id) abrirTelaListaGrupos();
+      renderSeletorGrupos();
+    } catch(e) { console.warn('Arquivamento:',e); alert(t('archiveError')); }
+    finally {arquivoOcupado=false;b.disabled=false;}
+  };
+  modal.classList.remove('hidden');
+}
+// Impressão compacta das movimentações: detecta edições e exclusões, não apenas novas datas.
+function assinaturaArquivo(raw) {
+  const texto=assinaturaMonetaria([raw.gastos||[],raw.pagamentos||[],raw.quitacoes||[],raw.acertos||[]]);
+  let a=2166136261,b=5381; for(let i=0;i<texto.length;i++){a=Math.imul(a^texto.charCodeAt(i),16777619);b=Math.imul(b,33)^texto.charCodeAt(i);}
+  return (a>>>0).toString(16)+':'+(b>>>0).toString(16)+':'+texto.length;
+}
+function decidirArquivo(raw,prefs,id,agora) {
+  const atual=prefs.archivedGroups?.[id];
+  if(atual?.mode==='manual') return null;
+  const assinatura=assinaturaArquivo(raw);
+  if(atual?.mode==='auto') return atual.signature!==assinatura?{mode:'active',at:agora}:null;
+  if(prefs.archiveAuto!==true) return null;
+  const ultima=Number(raw.updatedAt); // Sem data confiável, não arquiva automaticamente.
+  if(!Number.isFinite(ultima)||ultima<=0||agora-Math.max(ultima,Number(atual?.at)||0)<periodoArquivo(prefs)*86400000) return null;
+  const grupo=normalizarEstruturaGrupo(id,raw);
+  if(!grupo.pessoas.length||!Object.values(calcularBalancoGrupo(grupo).stats).every(v=>Math.abs(v.saldo)<=0.01)) return null;
+  return {mode:'auto',at:agora,signature:assinatura};
+}
+async function verificarArquivosAutomaticos(apenasId=null) {
+  if(!currentUser||!navigator.onLine||!cachePronto||filaOffline.length||sincronizandoOffline||gravandoLocal||arquivoOcupado||arquivoVerificando) return;
+  if(contaPrefs.archiveAuto!==true&&!Object.values(contaPrefs.archivedGroups||{}).some(e=>e?.mode==='auto')) return;
+  const uid=currentUser.uid;
+  if(!apenasId&&arquivoUidVerificacao===uid&&Date.now()-arquivoUltimaVerificacao<60000) return;
+  if(apenasId&&contaPrefs.archivedGroups?.[apenasId]?.mode!=='auto') return;
+  arquivoVerificando=true;
+  if(!apenasId){arquivoUidVerificacao=uid;arquivoUltimaVerificacao=Date.now();}
+  try {
+    for(const id of apenasId?[apenasId]:Object.keys(state.grupos)) {
+      if(currentUser?.uid!==uid||filaOffline.length||sincronizandoOffline||gravandoLocal||!navigator.onLine) break;
+      if(contaPrefs.archivedGroups?.[id]?.mode==='manual') continue;
+      const resultado=await runTransaction(db,async tx=>{
+        const ref=getUserProfileRef(uid), ps=await tx.get(ref), gs=await tx.get(getGroupDocRef(id));
+        if(!ps.exists()||!gs.exists()||!membrosReais(gs.data())[uid]||!(ps.data().groupIds||[]).includes(id)||filaOffline.length||gravandoLocal||currentUser?.uid!==uid) return null;
+        const p=ps.data().accountPreferences||{}, entry=decidirArquivo(gs.data(),p,id,Date.now());
+        if(!entry) return null;
+        tx.update(ref,new FieldPath('accountPreferences','archivedGroups',id),entry);
+        return {...p,archivedGroups:{...p.archivedGroups,[id]:entry}};
+      });
+      if(resultado&&currentUser?.uid===uid){contaAplicarPerfil({accountPreferences:resultado});renderSeletorGrupos();}
+    }
+  } catch(e){console.warn('Verificação de arquivos:',e);}
+  finally{arquivoVerificando=false;}
+}
+function initArquivamento() {
+  arqEl('conta-auto-arquivo').onchange=atualizarCamposArquivo;
+  arqEl('arquivados-toggle').onclick=()=>{arquivoExpandido=!arquivoExpandido;renderArquivados();};
+  arqEl('btn-arquivados-menu').onclick=()=>{setMenu3DotsHomeAberto(false);renderArquivados();arqEl('modal-arquivados').classList.remove('hidden');};
+  arqEl('btn-arquivar-grupo').onclick=()=>{setMenu3DotsAberto(false);confirmarArquivo(state.grupoAtivoId);};
+  const fechar=id=>{if(id!=='modal-arquivar'||!arquivoOcupado)arqEl(id).classList.add('hidden');};
+  arqEl('arquivados-fechar').onclick=()=>fechar('modal-arquivados');
+  for(const id of ['arquivar-fechar','arquivar-cancelar'])arqEl(id).onclick=()=>fechar('modal-arquivar');
+  for(const id of ['modal-arquivar','modal-arquivados'])arqEl(id).onclick=e=>{if(e.target===arqEl(id))fechar(id);};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!arqEl('modal-arquivar').classList.contains('hidden'))fechar('modal-arquivar');else fechar('modal-arquivados');}});
+  window.addEventListener('online',()=>{arquivoUltimaVerificacao=0;});
+  // Sem serviço de fundo: verifica enquanto o aplicativo está aberto e conectado.
+  setInterval(()=>void verificarArquivosAutomaticos(),300000);
+}
+
 // ===== 22. INICIALIZAÇÃO DO APP =====
 state = {grupoAtivoId: DEFAULT_GROUP_ID, grupos:{}};
 dataGastoSelecionada = getTodayISO();
 iniciarNavegacao();
 initLanguageSwitcher();
 initMinhaConta();
+initArquivamento();
 initAuthListeners();
 initListeners();
 aplicarIdiomaNaInterface();

@@ -2206,3 +2206,21 @@ select:focus {
 /* Contagem de operações pendentes, na mesma cor do indicador. */
 .offline-status svg { flex-shrink:0; }
 .offline-count { font-size:12px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; }
+
+/* 24. Arquivamento individual */
+#arquivados-toggle{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;border:0;background:transparent;color:inherit;opacity:.75;font:inherit;font-size:.85rem;padding:12px;cursor:pointer}
+.arquivados-seta{transition:transform .2s;font-size:1.2rem}#arquivados-toggle[aria-expanded=true] .arquivados-seta{transform:rotate(180deg)}
+#arquivados-painel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}#arquivados-painel.expandido{grid-template-rows:1fr}#arquivados-painel>div{overflow:hidden}
+.arquivo-linha{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.arquivo-card{width:100%;opacity:.83}.arquivo-card:hover{opacity:1}.arquivo-linha>.btn-secondary{align-self:flex-end;font-size:.8rem}.arquivo-aviso{color:#b45309;font-weight:600}.arquivo-prefs{border-top:1px solid #8884;padding-top:12px}.arquivo-check{display:flex!important;align-items:center;gap:8px;margin-top:10px}.arquivo-check input{width:auto!important;margin:0!important}.arquivo-prefs small{display:block;opacity:.75;margin:6px 0}.arquivo-prefs select{margin-top:6px}@media(prefers-reduced-motion:reduce){#arquivados-painel,.arquivados-seta{transition:none}}
+
+/* v32.1 — gesto lateral e acabamento da lista de arquivados. */
+#arquivados-toggle{gap:5px;font-size:.8rem;line-height:1.2;padding:7px 10px;min-height:36px}
+#arquivados-toggle svg{display:block;width:15px;height:15px;flex:none}
+#arquivados-toggle .arquivados-seta{width:14px;height:14px;transform-origin:center}
+.arquivo-swipe{position:relative;overflow:hidden;touch-action:pan-y;isolation:isolate;--arquivo-deslocamento:0px;user-select:none}
+.arquivo-swipe>span:not(.arquivo-swipe-fundo){transform:translateX(calc(-1 * var(--arquivo-deslocamento)));transition:transform .2s ease}
+.arquivo-swipe-fundo{position:absolute;right:0;top:0;bottom:0;width:var(--arquivo-deslocamento);overflow:hidden;background:#15803d;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:.75rem;font-weight:600;white-space:nowrap;pointer-events:none;transition:width .2s ease}
+.arquivo-swipe-fundo>*{flex-shrink:0}
+.arquivo-swipe-ativo>span:not(.arquivo-swipe-fundo),.arquivo-swipe-ativo>.arquivo-swipe-fundo{transition:none}
+.arquivo-swipe-ativo{opacity:1;cursor:grabbing}
+@media(prefers-reduced-motion:reduce){.arquivo-swipe>span,.arquivo-swipe-fundo{transition:none!important}}
