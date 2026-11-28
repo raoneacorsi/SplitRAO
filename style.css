@@ -2274,3 +2274,27 @@ html[data-theme="dark"] #modal-conta .conta-acao {color:#7dd3fc;}
 .resumo-acoes-v34 {display:flex;flex-wrap:nowrap;width:100%;gap:5px;}
 .resumo-acoes-v34 button {display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;min-width:0;padding:6px clamp(3px,1vw,10px);font-size:clamp(.65rem,2.8vw,.8rem);min-height:32px;}
 .resumo-acoes-v34 svg {flex-shrink:0;width:15px;height:15px;}
+
+/* 35. Pesquisa discreta e gráficos em janela independente. */
+.historico-acoes{display:flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0}
+#btn-busca-historico{display:grid;place-items:center;padding:6px 8px;min-height:32px}
+#busca-historico{margin-bottom:10px;animation:stats-appear .15s ease-out}
+@keyframes stats-appear{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#busca-historico{animation:none}}
+#busca-historico-input{width:100%}#btn-graficos{white-space:nowrap}
+#modal-graficos .modal-box{max-width:680px;overscroll-behavior:contain}
+.stats-body{display:grid;gap:12px}.stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stats-grid label{min-width:0}.stats-grid input,.stats-grid select{width:100%;min-width:0}.stats-kpi{background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:10px;display:grid;gap:4px;overflow-wrap:anywhere}.stats-kpi small{color:var(--text-muted)}.stats-row{margin:8px 0;display:grid;gap:4px}.stats-row>div:first-child,.stats-row>div:not(.stats-track){display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.85rem}.stats-track{height:9px;background:var(--border);border-radius:8px;overflow:hidden}.stats-track i{display:block;height:100%;background:var(--primary);border-radius:8px}.stats-track i.stats-consumed{background:var(--success)}
+
+/* 35.1 — visualização selecionável. */
+.stats-pie,.stats-line{display:block;width:min(100%,320px);margin:12px auto}.stats-body input[type=month],.stats-body input[type=date]{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:inherit;box-sizing:border-box}
+
+/* 35.2 — ícone do botão Gráficos, mantendo o estilo original. */
+#btn-graficos{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+#btn-graficos svg{flex-shrink:0}
+
+/* 35.3 — gráficos responsivos e identificação visual. */
+.stats-line{width:100%;max-width:100%;height:auto;overflow:visible;color:var(--text)}
+.stats-pie{width:min(100%,360px);height:auto}
+.stats-swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.stats-point-detail:not(:empty){padding:8px;border:1px solid var(--border);border-radius:8px;font-size:.85rem;text-align:center}
+.stats-line circle{cursor:pointer}

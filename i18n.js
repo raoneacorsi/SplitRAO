@@ -2,6 +2,27 @@ export const LANG_STORAGE_KEY = 'raodev_split_lang_v1';
 
 export const I18N = {
   pt: {
+    statsSearch: "Pesquisar gasto...",
+    statsTitle: "Gráficos",
+    statsMonth: "Este mês",
+    statsLast: "Mês anterior",
+    statsBudget: "Período do orçamento",
+    statsPerson: "Participante",
+    statsCategory: "Categoria",
+    statsAll: "Todos",
+    statsEvolution: "Evolução dos gastos",
+    statsDay: "Diário",
+    statsWeek: "Semanal",
+    statsMonthUnit: "Mensal",
+    statsTotal: "Total de despesas",
+    statsDaily: "Média diária",
+    statsCount: "Quantidade",
+    statsAverage: "Valor médio",
+    statsLargest: "Maior despesa",
+    statsTop: "Categoria predominante",
+    statsPaid: "Pago",
+    statsConsumed: "Consumido",
+
     budgetConfigure: "Configurar orçamento",
     budgetPeriod: "Período",
     budgetTotal: "Total do grupo",
@@ -396,6 +417,27 @@ export const I18N = {
     keepSignedInLabel: 'Manter-me conectado neste aparelho', 
   },
   es: {
+    statsSearch: "Buscar gasto...",
+    statsTitle: "Gráficos",
+    statsMonth: "Este mes",
+    statsLast: "Mes anterior",
+    statsBudget: "Período del presupuesto",
+    statsPerson: "Participante",
+    statsCategory: "Categoría",
+    statsAll: "Todos",
+    statsEvolution: "Evolución de gastos",
+    statsDay: "Diario",
+    statsWeek: "Semanal",
+    statsMonthUnit: "Mensual",
+    statsTotal: "Total de gastos",
+    statsDaily: "Media diaria",
+    statsCount: "Cantidad",
+    statsAverage: "Valor medio",
+    statsLargest: "Mayor gasto",
+    statsTop: "Categoría principal",
+    statsPaid: "Pagado",
+    statsConsumed: "Consumido",
+
     budgetConfigure: "Configurar presupuesto",
     budgetPeriod: "Período",
     budgetTotal: "Total del grupo",
@@ -790,6 +832,27 @@ export const I18N = {
     keepSignedInLabel: 'Mantener sesión iniciada en este dispositivo',
   },
   en: {
+    statsSearch: "Search expenses...",
+    statsTitle: "Charts",
+    statsMonth: "This month",
+    statsLast: "Last month",
+    statsBudget: "Budget period",
+    statsPerson: "Participant",
+    statsCategory: "Category",
+    statsAll: "All",
+    statsEvolution: "Expense trends",
+    statsDay: "Daily",
+    statsWeek: "Weekly",
+    statsMonthUnit: "Monthly",
+    statsTotal: "Total expenses",
+    statsDaily: "Daily average",
+    statsCount: "Count",
+    statsAverage: "Average expense",
+    statsLargest: "Largest expense",
+    statsTop: "Top category",
+    statsPaid: "Paid",
+    statsConsumed: "Consumed",
+
     budgetConfigure: "Configure budget",
     budgetPeriod: "Period",
     budgetTotal: "Group total",
@@ -1452,3 +1515,9 @@ Object.assign(I18N.pt, {"budgetShort": "Orçamento", "settleShort": "💸 Quitar
 Object.assign(I18N.en, {"budgetShort": "Budget", "settleShort": "💸 Settle", "learningTitle": "Smart categorization", "learningEnable": "Learn my categories", "learningHint": "Learns from saved choices. Changes sync in batches.", "learningCount": "Learned descriptions", "learningClear": "Clear learning", "learningConfirm": "Delete learned associations? Expenses will not change.", "learningError": "Could not save local learning."});
 
 Object.assign(I18N.es, {"budgetShort": "Presupuesto", "settleShort": "💸 Liquidar", "learningTitle": "Categorización inteligente", "learningEnable": "Aprender mis categorías", "learningHint": "Aprende de tus elecciones guardadas. Los cambios se sincronizan por lotes.", "learningCount": "Descripciones aprendidas", "learningClear": "Borrar aprendizaje", "learningConfirm": "¿Borrar las asociaciones aprendidas? Los gastos no cambiarán.", "learningError": "No se pudo guardar el aprendizaje local."});
+
+Object.assign(I18N.pt,{"statsSpecific": "Selecionar mês e ano", "statsAnalysis": "Analisar", "statsFormat": "Visualização", "statsCompare": "Pago e consumido", "statsBar": "Barras", "statsPie": "Pizza", "statsLine": "Linhas", "statsPrint": "Imprimir / PDF"});
+
+Object.assign(I18N.en,{"statsSpecific": "Select month and year", "statsAnalysis": "Analyze", "statsFormat": "View", "statsCompare": "Paid and consumed", "statsBar": "Bars", "statsPie": "Pie", "statsLine": "Lines", "statsPrint": "Print / PDF"});
+
+Object.assign(I18N.es,{"statsSpecific": "Elegir mes y año", "statsAnalysis": "Analizar", "statsFormat": "Visualización", "statsCompare": "Pagado y consumido", "statsBar": "Barras", "statsPie": "Circular", "statsLine": "Líneas", "statsPrint": "Imprimir / PDF"});

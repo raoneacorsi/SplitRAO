@@ -1,3 +1,4 @@
+import { pesquisarGastos, calcularEstatisticas } from "./estatisticas.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
@@ -240,7 +241,7 @@ let categoriaDetectadaAuto = null;
 let categoriaManualV34 = false;
 let aprendizadoV34 = null;
 let filtroCategoriaAtual = 'todas';
-let totaisAberto = false;
+
 let formGastoAberto = false;
 let menu3DotsAberto = false;
 let menuHome3DotsAberto = false;
@@ -274,6 +275,7 @@ function iniciarNavegacao() {
 }
 function fecharModalPeloVoltar() {
   const botoes = {
+    'modal-graficos': 'stats-close',
     'modal-form-gasto': 'btn-fechar-form-gasto',
     'modal-escolher-grupo-gasto': 'btn-fechar-escolher-grupo',
     'modal-entrar-codigo': 'btn-fechar-entrar-codigo',
@@ -297,6 +299,7 @@ function fecharModalPeloVoltar() {
 }
 function abrirTelaListaGrupos(viaHistorico = false) {
   if (viaHistorico !== true && history.state?.[NAV_KEY] === 'detalhe') history.back();
+  fecharBuscaHistorico();
   telaAtiva = 'lista';
   document.getElementById('menu-3dots-home-wrap')?.classList.remove('hidden');
   cancelarEdicao();
@@ -2100,6 +2103,7 @@ function renderImagemGrupo(grupo) {
 }
 
 async function trocarGrupoAtivo(novoId, { abrirDetalhe = false } = {}) {
+  fecharBuscaHistorico();
   if (!state.grupos[novoId]) return;
   state.grupoAtivoId = novoId;
   filtroCategoriaAtual = 'todas';
@@ -3637,7 +3641,7 @@ function renderHistorico() {
   if (!ul) return;
   ul.innerHTML = '';
 
-  const filtradosOrdenados = ordenarLancamentosPorData(getLancamentosFiltrados(grupo));
+  const filtradosOrdenados = ordenarLancamentosPorData(pesquisarGastos(getLancamentosFiltrados(grupo), document.getElementById("busca-historico-input")?.value));
   if (filtradosOrdenados.length === 0) {
     ul.innerHTML = `<li class="empty-state-text">${escapeHTML(t('noEntriesFilter'))}</li>`;
     return;
@@ -3731,99 +3735,6 @@ function formatarMesAnoCurto(mesIso) {
   const mesCapitalizado = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1);
   const anoDoisDigitos = String(ano).slice(-2);
   return `${mesCapitalizado}/${anoDoisDigitos}`;
-}
-
-function renderPainelTotais() {
-  const painel = document.getElementById('painel-totais');
-  const conteudo = document.getElementById('totais-conteudo');
-  const filtroInfo = document.getElementById('totais-filtro-info');
-  if (!painel || !conteudo) return;
-
-  painel.classList.toggle('hidden', !totaisAberto);
-  if (!totaisAberto) return;
-
-  const grupo = getGrupoAtivo();
-  const despesasGrupo = (grupo.gastos || []).filter(g => g.tipo !== 'pagamento');
-  const despesasFiltradas = getLancamentosFiltrados(grupo).filter(g => g.tipo !== 'pagamento');
-
-  if (filtroInfo) {
-    const labelFiltro = filtroCategoriaAtual === 'todas'
-      ? t('allExpensesLabel')
-      : (filtroCategoriaAtual === 'pagamentos'
-        ? t('filterOnlySettlements')
-        : getNomeCategoriaTraduzido(filtroCategoriaAtual));
-    filtroInfo.textContent = `${t('filterPrefix')} ${labelFiltro}`;
-  }
-
-  if (despesasGrupo.length === 0) {
-    conteudo.innerHTML = `<p class="empty-state-text">${escapeHTML(t('noExpensesToTotal'))}</p>`;
-    return;
-  }
-
-  const totalGrupo = despesasGrupo.reduce((acc, g) => acc + getValorEmBRL(g), 0);
-  const totalFiltro = despesasFiltradas.reduce((acc, g) => acc + getValorEmBRL(g), 0);
-
-  const porCat = {};
-  const porMes = {};
-
-  despesasFiltradas.forEach(g => {
-    const val = getValorEmBRL(g);
-    const catKey = g.categoria || 'Sem categoria';
-    porCat[catKey] = (porCat[catKey] || 0) + val;
-
-    const dataIso = normalizarDataISOOrdenacao(g.data);
-    const mesKey = dataIso && dataIso !== '0000-00-00' ? dataIso.slice(0, 7) : 'sem-data';
-    porMes[mesKey] = (porMes[mesKey] || 0) + val;
-  });
-
-  const catHTML = Object.entries(porCat)
-    .sort((a, b) => b[1] - a[1])
-    .map(([catId, val]) => {
-      const pct = totalFiltro > 0 ? Math.round((val / totalFiltro) * 100) : 0;
-      const obj = getCategoriaObj(catId);
-      return `
-        <div class="total-row-item">
-          <div class="total-row-top">
-            <span class="total-row-label">${obj ? obj.icon : ''}<span>${escapeHTML(getNomeCategoriaTraduzido(catId))}</span></span>
-            <strong>${escapeHTML(formatMoney(val, moedaBase()))} (${pct}%)</strong>
-          </div>
-          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-        </div>
-      `;
-    }).join('');
-
-  const mesHTML = Object.entries(porMes)
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .map(([mes, val]) => {
-      const pct = totalFiltro > 0 ? Math.round((val / totalFiltro) * 100) : 0;
-      const rotuloMes = formatarMesAnoCurto(mes);
-      return `
-        <div class="total-row-item">
-          <div class="total-row-top">
-            <span class="total-row-label"><span>${escapeHTML(rotuloMes)}</span></span>
-            <strong>${escapeHTML(formatMoney(val, moedaBase()))} (${pct}%)</strong>
-          </div>
-          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-        </div>
-      `;
-    }).join('');
-
-  conteudo.innerHTML = `
-    <div class="totais-resumo-cards" style="grid-template-columns: 1fr;">
-      <div class="total-mini-card">
-        <small>${escapeHTML(filtroCategoriaAtual === 'todas' ? t('groupTotalCard') : t('activeFilterTotalCard'))}</small>
-        <strong>${escapeHTML(formatMoney(filtroCategoriaAtual === 'todas' ? totalGrupo : totalFiltro, moedaBase()))}</strong>
-      </div>
-    </div>
-    <div class="totais-bloco">
-      <h4>${escapeHTML(t('byCategoryHeading'))}</h4>
-      <div class="totais-lista">${catHTML || `<span class="empty-state-text">${escapeHTML(t('noEntriesFilter'))}</span>`}</div>
-    </div>
-    <div class="totais-bloco">
-      <h4>${escapeHTML(t('byMonthHeading'))}</h4>
-      <div class="totais-lista">${mesHTML || `<span class="empty-state-text">${escapeHTML(t('noEntriesFilter'))}</span>`}</div>
-    </div>
-  `;
 }
 
 // ===== 17. PAGAMENTOS E QUITAÇÕES =====
@@ -4862,11 +4773,13 @@ function renderTudo() {
   renderResumoGlobalUsuario();
   renderFiltroCategorias();
   renderHistorico();
-  renderPainelTotais();
+
+  if (!document.getElementById("modal-graficos")?.classList.contains("hidden")) renderGraficos();
 }
 
 // ===== 21. EVENTOS DA INTERFACE =====
 function initListeners() {
+  iniciarEstatisticas();
   preencherMoedas(document.getElementById('moeda-gasto'));
   preencherMoedas(document.getElementById('novo-grupo-moeda'));
   sincronizarMoedasQuitar();
@@ -5346,13 +5259,7 @@ function initListeners() {
   document.getElementById('filtro-categoria')?.addEventListener('change', (e) => {
     filtroCategoriaAtual = e.target.value;
     renderHistorico();
-    renderPainelTotais();
-  });
-
-  document.getElementById('btn-toggle-totais')?.addEventListener('click', (e) => {
-    totaisAberto = !totaisAberto;
-    e.currentTarget.classList.toggle('active', totaisAberto);
-    renderPainelTotais();
+  
   });
 
   document.getElementById('btn-relatorio')?.addEventListener('click', abrirRelatorio);
@@ -6064,3 +5971,91 @@ function renderPlanejamentoV332(g){
 // Verificação local periódica; sem leitura de rede quando não há pendências.
 setInterval(()=>void sincronizarAprendizadoV34(),300000);
 window.addEventListener("online",()=>void sincronizarAprendizadoV34());
+
+// 35. Pesquisa do histórico e gráficos locais.
+function fecharBuscaHistorico(){
+  const campo=document.getElementById('busca-historico-input'), btn=document.getElementById('btn-busca-historico');
+  if(campo)campo.value=''; document.getElementById('busca-historico')?.classList.add('hidden');
+  btn?.setAttribute('aria-expanded','false'); if(btn)btn.querySelector('svg').innerHTML='<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>';
+}
+function iniciarEstatisticas(){
+  const el=id=>document.getElementById(id), modal=el('modal-graficos'); let origem;
+  el('btn-busca-historico').addEventListener('click',()=>{if(el('busca-historico').classList.contains('hidden')){el('busca-historico').classList.remove('hidden');el('btn-busca-historico').setAttribute('aria-expanded','true');el('btn-busca-historico').querySelector('svg').innerHTML='<path d="m6 6 12 12M18 6 6 18"/>';el('busca-historico-input').focus();}else{fecharBuscaHistorico();renderHistorico();}});
+  el('busca-historico-input').addEventListener('input',renderHistorico);
+  const fechar=()=>{modal.classList.add('hidden');origem?.focus();};
+  const abrir=e=>{origem=e.currentTarget;setMenu3DotsAberto(false);const g=getGrupoAtivo();const preencher=(id,op)=>{const s=el(id);s.replaceChildren();for(const [v,n] of op)s.add(new Option(n,v));};preencher('stats-person',[['',t('statsAll')],...(g.pessoas||[]).map(n=>[n,n])]);preencher('stats-category',[['',t('filterAllCategories')],...CATEGORIAS.map(c=>[c.id,getNomeCategoriaTraduzido(c.id)])]);el('stats-period').value='all';el('stats-period').querySelector('[value="budget"]').disabled=!normalizarOrcamento(g.orcamento);el('stats-analysis').value='month';el('stats-format').value='bar';el('stats-month').value=getTodayISO().slice(0,7);el('stats-start').value='';el('stats-end').value='';modal.classList.remove('hidden');renderGraficos();el('stats-close').focus();};
+  for(const id of ['btn-graficos','btn-graficos-menu'])el(id).addEventListener('click',abrir);
+  el('stats-close').addEventListener('click',fechar);modal.addEventListener('click',e=>{if(e.target===modal)fechar();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.classList.contains('hidden'))fechar();});
+  for(const id of ['stats-period','stats-start','stats-end','stats-person','stats-category','stats-analysis','stats-format','stats-month'])el(id).addEventListener('change',renderGraficos);
+}
+function renderGraficos(){
+  const el=id=>document.getElementById(id), g=getGrupoAtivo();if(!g)return;
+  const periodo=el('stats-period').value, hoje=getTodayISO();let inicio='',fim='';
+  el('stats-month-wrap').classList.toggle('hidden',periodo!=='specific');
+  if(periodo==='specific' && /^\d{4}-\d{2}$/.test(el('stats-month').value))[inicio,fim]=periodoOrcamento({tipo:'month'},el('stats-month').value+'-01');
+  el('stats-dates').classList.toggle('hidden',periodo!=='custom');
+  if(periodo==='month')[inicio,fim]=periodoOrcamento({tipo:'month'},hoje);
+  if(periodo==='last'){const d=new Date(hoje.slice(0,7)+'-01T00:00:00Z');d.setUTCDate(0);[inicio,fim]=periodoOrcamento({tipo:'month'},d.toISOString().slice(0,10));}
+  if(periodo==='budget'){const o=normalizarOrcamento(g.orcamento);if(o)[inicio,fim]=periodoOrcamento(o,hoje)||['',''];}
+  if(periodo==='custom'){inicio=el('stats-start').value;fim=el('stats-end').value;}
+  const lista=(g.gastos||[]).map(x=>{const d=normalizarDataISOOrdenacao(x.data);return {tipo:x.tipo,data:dataOrcamentoValida(d)?d:'',categoria:x.categoria||'Sem categoria',valor:getValorEmBRL(x,g),pagador:x.pagadorNaoIdentificado?'':x.pagador,partes:x.pagadorNaoIdentificado?{}:divisaoExibida(x,g)};});
+  const r=calcularEstatisticas(lista,{inicio,fim,categoria:el('stats-category').value,participante:el('stats-person').value,granularidade:el('stats-analysis').value});
+  const money=v=>formatMoney(v,moedaBase(g)), esc=escapeHTML;
+  el('stats-summary').innerHTML=[[t('statsTotal'),money(r.total)],[t('statsDaily'),money(r.diaria)],[t('statsCount'),r.quantidade],[t('statsAverage'),money(r.media)],[t('statsLargest'),money(r.maior)],[t('statsTop'),r.categorias.length?getNomeCategoriaTraduzido(r.categorias[0][0]):'—']].map(([a,b])=>`<div class="stats-kpi"><small>${esc(a)}</small><strong>${esc(String(b))}</strong></div>`).join('');
+  const analysis=el('stats-analysis').value, format=el('stats-format');
+  const temporal=['day','week','month'].includes(analysis);
+  format.querySelector('[value="line"]').disabled=!temporal;
+  format.querySelector('[value="pie"]').disabled=analysis==='compare';
+  if(format.selectedOptions[0].disabled)format.value='bar';
+  const items=analysis==='category'?r.categorias.map(([c,v])=>[getNomeCategoriaTraduzido(c),v]):analysis==='person'?r.pessoas.map(([n,p])=>[n,p.consumido]):analysis==='compare'?r.pessoas.flatMap(([n,p])=>[[n+' — '+t('statsPaid'),p.pago],[n+' — '+t('statsConsumed'),p.consumido]]):r.evolucao.map(([d,v])=>[d.length===7?formatarMesAnoCurto(d):d==='sem-data'?t('noDateLabel'):formatDateBR(d),v]);
+  const max=Math.max(1,...items.map(x=>Math.abs(x[1]))), colors=['#2563eb','#16a34a','#d97706','#9333ea','#0891b2','#dc2626','#64748b','#be185d'];
+  const rows=items.map(([n,v],i)=>`<div class="stats-row"><div><span>${esc(n)}</span><strong>${esc(money(v))}</strong></div>${format.value==='bar'?`<div class="stats-track"><i style="width:${Math.abs(v)/max*100}%;background:${colors[i%colors.length]}"></i></div>`:''}</div>`).join('');
+  let visual='';
+  // 35.3 — rótulos legíveis nas fatias e pontos da evolução.
+  if(format.value==='pie'&&items.length&&items.every(x=>x[1]>=0)){
+    const total=items.reduce((a,x)=>a+x[1],0);let offset=0;
+    if(total>0){
+      const labels=[];
+      const slices=items.map(([n,v],i)=>{
+        const len=v/total*100, angle=(offset+len/2)*Math.PI/50-Math.PI/2;
+        const color=colors[i%colors.length];
+        const rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+        const ink=(.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2])>.179?'#111':'#fff';
+        const pct=new Intl.NumberFormat(document.documentElement.lang||'pt-BR',{style:'percent',maximumFractionDigits:1}).format(v/total);
+        const x=160+96*Math.cos(angle), y=160+96*Math.sin(angle);
+        const nameFits=len>=15 && n.length<=Math.min(23,Math.floor(2*96*Math.sin(Math.min(Math.PI/2,len*Math.PI/100))/7));
+        if(len>=6)labels.push(`<text x="${x}" y="${y}" fill="${ink}" text-anchor="middle" font-size="12" font-weight="600" pointer-events="none">${nameFits?`<tspan x="${x}" dy="-3">${esc(n)}</tspan><tspan x="${x}" dy="15">${esc(pct)}</tspan>`:esc(pct)}</text>`);
+        const part=`<circle cx="160" cy="160" r="78" pathLength="100" fill="none" stroke="${color}" stroke-width="156" stroke-dasharray="${len} ${100-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 160 160)"><title>${esc(n+' · '+money(v)+' · '+pct)}</title></circle>`;
+        offset+=len;return v>0?part:'';
+      });
+      visual='<svg class="stats-pie" viewBox="0 0 320 320" role="img">'+slices.join('')+labels.join('')+'</svg>';
+    }
+  }
+  if(format.value==='line'&&items.length){
+    const low=Math.min(0,...items.map(x=>x[1])),high=Math.max(1,...items.map(x=>x[1]));
+    const width=Math.max(280,Math.min(620,el('stats-chart').clientWidth||320)), height=240;
+    const left=16,right=width-16,top=36,bottom=height-44;
+    const pts=items.map((x,i)=>[items.length===1?width/2:left+i*(right-left)/Math.max(1,items.length-1),bottom-(x[1]-low)/(high-low)*(bottom-top)]);
+    const step=Math.max(1,Math.ceil(items.length/Math.max(2,Math.floor(width/95))));
+    const shown=i=>i===0||i===items.length-1||(i%step===0&&items.length-1-i>=step);
+    const grid=Array.from({length:5},(_,i)=>{const y=top+i*(bottom-top)/4;return `<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="currentColor" opacity=".14" stroke-dasharray="4 4"/>`;}).join('');
+    visual=`<svg class="stats-line" viewBox="0 0 ${width} ${height}" role="img">${grid}<polyline fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(x=>x.join(',')).join(' ')}"/>${pts.map(([x,y],i)=>{
+      const [n,v]=items[i], anchor=i===0?'start':i===items.length-1?'end':'middle';
+      return `<circle cx="${x}" cy="${y}" r="${shown(i)?4:2}" fill="#2563eb" tabindex="0" aria-label="${esc(n+' · '+money(v))}"><title>${esc(n+' · '+money(v))}</title></circle>${shown(i)?`<text x="${x}" y="${y-10}" text-anchor="${anchor}" font-size="10" font-weight="600" fill="currentColor">${esc(money(v))}</text><text x="${x}" y="${bottom+20}" text-anchor="${anchor}" font-size="10" fill="currentColor">${esc(n)}</text>`:''}`;
+    }).join('')}</svg>`;
+  }
+  // A legenda mantém todos os valores, inclusive os pontos sem rótulo.
+  const legend=format.value==='pie'?items.map(([n,v],i)=>`<div class="stats-row"><div><span><i class="stats-swatch" style="background:${colors[i%colors.length]}"></i>${esc(n)}</span><strong>${esc(money(v))}</strong></div></div>`).join(''):rows;
+  el('stats-chart').innerHTML=visual+(legend||`<p>${esc(t('noExpensesToTotal'))}</p>`);
+  // Toque ou teclado: detalhes de qualquer ponto, mesmo em séries longas.
+  if(format.value==='line'){
+    const detail=document.createElement('div');detail.className='stats-point-detail';detail.setAttribute('aria-live','polite');
+    const svg=el('stats-chart').querySelector('svg');
+    if(svg){svg.after(detail);svg.querySelectorAll('circle').forEach(point=>{const show=()=>{detail.textContent=point.getAttribute('aria-label');};point.addEventListener('click',show);point.addEventListener('focus',show);});}
+  }
+  const filters=[el('stats-period').selectedOptions[0].textContent,inicio,fim,el('stats-person').selectedOptions[0]?.textContent,el('stats-category').selectedOptions[0]?.textContent].filter(Boolean).join(' · ');
+  const heading=el('stats-analysis').selectedOptions[0].textContent;
+  const title='SplitRAO — '+g.nome+' — '+heading;
+  el('stats-share').onclick=()=>{const text=[title,filters,t('statsTotal')+': '+money(r.total),...items.map(([n,v])=>n+': '+money(v))].join('\n');window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(text),'_blank','noopener');};
+  el('stats-print').onclick=()=>{const w=window.open('','_blank');if(!w)return;w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:15mm}body{font:14px Arial;color:#111}h1{font-size:22px}.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats-kpi,.stats-row{padding:8px;border-bottom:1px solid #ddd;break-inside:avoid}.stats-kpi small{display:block}.stats-row>div{display:flex;justify-content:space-between}.stats-track{height:9px;background:#eee}.stats-track i{display:block;height:100%;print-color-adjust:exact;-webkit-print-color-adjust:exact}.stats-swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;print-color-adjust:exact;-webkit-print-color-adjust:exact}.stats-point-detail{display:none}svg{display:block;max-width:100%;width:300px;margin:12px auto;print-color-adjust:exact;-webkit-print-color-adjust:exact} .stats-line{width:100%;color:#111}</style></head><body><h1>${esc(title)}</h1><p>${esc(filters)}</p><div class="stats-grid">${el('stats-summary').innerHTML}</div>${el('stats-chart').innerHTML}</body></html>`);w.document.close();w.focus();w.print();};
+}

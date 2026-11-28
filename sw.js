@@ -1,12 +1,13 @@
 // 01. Versão e arquivos do cache
-const CACHE_NAME = 'splitrao-v34';
+const CACHE_NAME = 'splitrao-v35.3';
 const ASSETS = [
   './',
   './index.html',
   './conversor.html',
   './style.css',
-  './app.js?v=34',
+  './app.js?v=35.3',
   './offline.js',
+  './estatisticas.js',
   './categorias-learning.js',
   './i18n.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',
