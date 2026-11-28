@@ -2,6 +2,17 @@ export const LANG_STORAGE_KEY = 'raodev_split_lang_v1';
 
 export const I18N = {
   pt: {
+    offlineConnecting: "Conectando",
+    offlineOnline: "Online",
+    offlineMode: "Offline",
+    offlineSyncing: "Sincronizando",
+    offlinePending: "Aguardando sincronização",
+    offlineError: "Erro de sincronização",
+    offlineRetry: "Toque para tentar sincronizar",
+    offlineOnlineRequired: "Conecte-se e aguarde a sincronização para realizar esta ação.",
+    offlineFirstSync: "Conecte-se para baixar seus grupos pela primeira vez.",
+    offlineLocalError: "Não foi possível salvar no dispositivo. Tente novamente.",
+
     restoreBackup: "Restaurar backup",
     exportExpenses: "Exportar despesas (CSV)",
     groupBackup: "Backup do grupo",
@@ -339,6 +350,17 @@ export const I18N = {
     keepSignedInLabel: 'Manter-me conectado neste aparelho', 
   },
   es: {
+    offlineConnecting: "Conectando",
+    offlineOnline: "En línea",
+    offlineMode: "Sin conexión",
+    offlineSyncing: "Sincronizando",
+    offlinePending: "Pendiente de sincronización",
+    offlineError: "Error de sincronización",
+    offlineRetry: "Pulsa para sincronizar",
+    offlineOnlineRequired: "Conéctate y espera la sincronización para realizar esta acción.",
+    offlineFirstSync: "Conéctate para descargar tus grupos por primera vez.",
+    offlineLocalError: "No se pudo guardar en el dispositivo. Inténtalo de nuevo.",
+
     restoreBackup: "Restaurar respaldo",
     exportExpenses: "Exportar gastos (CSV)",
     groupBackup: "Respaldo del grupo",
@@ -676,6 +698,17 @@ export const I18N = {
     keepSignedInLabel: 'Mantener sesión iniciada en este dispositivo',
   },
   en: {
+    offlineConnecting: "Connecting",
+    offlineOnline: "Online",
+    offlineMode: "Offline",
+    offlineSyncing: "Syncing",
+    offlinePending: "Awaiting sync",
+    offlineError: "Sync error",
+    offlineRetry: "Tap to retry sync",
+    offlineOnlineRequired: "Connect and wait for synchronization before this action.",
+    offlineFirstSync: "Connect to download your groups for the first time.",
+    offlineLocalError: "Could not save on this device. Try again.",
+
     restoreBackup: "Restore backup",
     exportExpenses: "Export expenses (CSV)",
     groupBackup: "Group backup",

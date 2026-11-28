@@ -2189,3 +2189,20 @@ select:focus {
 .password-rules .rule-ok { color:#15803d; }
 .conta-escura .password-rules .rule-ok { color:#86efac; }
 .password-rule-mark { display:inline-block; width:16px; font-weight:700; }
+
+/* ===== V31: ESTADO DA SINCRONIZAÇÃO ===== */
+/* Indicador compacto de conexão e avatar sem encolhimento. */
+.user-avatar { flex: 0 0 22px; }
+.offline-status { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; min-width:28px; width:auto; height:28px; gap:3px; padding:0 3px; border:0; border-radius:50%; background:transparent; color:var(--text-muted); cursor:pointer; }
+.offline-status[data-status="offlineOnline"] {color:#047857;}
+.offline-status[data-status="offlineMode"] {color:#b91c1c;}
+.offline-status[data-status="offlineError"] {color:#b45309;}
+.offline-status[data-status="offlineSyncing"], .offline-status[data-status="offlinePending"], .offline-status[data-status="offlineConnecting"] {color:#0369a1;}
+.offline-status[data-status="offlineSyncing"] svg, .offline-status[data-status="offlineConnecting"] svg {animation:offline-spin 1.2s linear infinite;}
+@keyframes offline-spin {to {transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce) {.offline-status svg {animation:none!important;}}
+.offline-clock {color:#dc2626;font-size:1.2rem;font-weight:700;line-height:1;}
+
+/* Contagem de operações pendentes, na mesma cor do indicador. */
+.offline-status svg { flex-shrink:0; }
+.offline-count { font-size:12px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; }

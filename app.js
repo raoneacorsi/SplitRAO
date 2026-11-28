@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc,
   getDoc, getDocFromServer,
   setDoc,
@@ -25,6 +25,8 @@ import {
 import { LANG_STORAGE_KEY, createTranslator } from "./i18n.js";
 import { detectarCategoriaAutomatica, mapearCategoriaSplitwise } from "./categorias-keywords.js";
 
+import {lerCache, salvarCache, lerFila, enfileirar, removerOperacao, aplicarOperacao, sobreporFila} from "./offline.js";
+
 // ===== 01. CONFIGURAÇÃO FIREBASE =====
 const firebaseConfig = {
   apiKey: "AIzaSyDheZEifsJ7WDQk9-l6wosXZuewyjyy3Sg",
@@ -37,7 +39,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const db = initializeFirestore(app, {localCache: persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
@@ -150,6 +152,80 @@ let unsubscribeGroupDoc = null;
 let unsubscribeUserDoc = null;
 let cloudGroupsCache = {};
 let isSavingCloud = false;
+let gravandoLocal=false;
+let filaOffline = [], sincronizandoOffline = false, erroOffline = false, cachePronto = false, servidorConfirmado = false;
+function atualizarStatusOffline() {
+  if (!currentUser) return;
+  const el = document.getElementById('offline-status');
+  if (!el) return;
+  const chave = erroOffline ? 'offlineError' : !navigator.onLine ? 'offlineMode' : sincronizandoOffline ? 'offlineSyncing' : filaOffline.length ? 'offlinePending' : servidorConfirmado ? 'offlineOnline' : 'offlineConnecting';
+  // Ícones locais: não dependem de fontes ou bibliotecas externas.
+  const desenhos = {
+    offlineOnline: '<path d="M2 8.8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 15.5a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/>',
+    offlineMode: '<path d="m2 2 20 20M8.5 16a5.5 5.5 0 0 1 7 0M2 8.8a16 16 0 0 1 3-2M9 5.3a16 16 0 0 1 13 3.5M5 12a11 11 0 0 1 3-1.7M14 10a11 11 0 0 1 5 2"/><circle cx="12" cy="19" r="1" fill="currentColor"/>',
+    offlineError: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>',
+    offlineSyncing: '<path d="M20 7v5h-5M4 17v-5h5M5.5 8a7 7 0 0 1 12-2L20 12M4 12l2.5 6a7 7 0 0 0 12-2"/>'
+  };
+  el.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${desenhos[chave] || desenhos.offlineSyncing}</svg>`;
+  // Mostra a quantidade de operações pendentes ao lado do ícone.
+  const pendentes = filaOffline.length;
+  if (pendentes > 0) {
+    el.innerHTML += `<span class="offline-count" aria-hidden="true">${pendentes}</span>`;
+  }
+  const rotulo = t(chave) + (pendentes ? ` (${pendentes})` : '');
+  el.setAttribute('aria-label', rotulo + '. ' + t('offlineRetry'));
+  el.dataset.status = chave;
+  el.title = rotulo + ' · ' + t('offlineRetry');
+  const antigo=document.getElementById("save-status"); if(antigo) antigo.hidden=true;
+}
+async function registrarOperacaoOffline(grupo, antes, depois, restaurar=false) {
+  if (!currentUser || !cachePronto) throw new Error('Local cache unavailable');
+  const uid=currentUser.uid;
+  gravandoLocal=true;
+  try { const op=await enfileirar(uid,grupo,antes,depois,state,restaurar);
+    filaOffline.push(op); atualizarStatusOffline();
+  } finally {gravandoLocal=false;}
+  void sincronizarOffline();
+}
+async function sincronizarOffline() {
+  if (!currentUser || !cachePronto || !navigator.onLine || sincronizandoOffline) { atualizarStatusOffline(); return; }
+  const uid=currentUser.uid;
+  sincronizandoOffline=true; erroOffline=false; atualizarStatusOffline();
+  try {
+    // Serializa a fila entre abas quando Web Locks estiver disponível.
+    const executarFila=async()=>{
+      for (const op of await lerFila(uid)) {
+        if(currentUser?.uid!==uid || !navigator.onLine) break;
+        const ref=getGroupDocRef(op.grupo);
+        const remoto=await runTransaction(db,async tx=>{
+          const snap=await tx.get(ref), data=snap.data();
+          if(!snap.exists() || data.deleted || !membrosReais(data)[uid]) throw new Error('Group unavailable');
+          if(moedaReferencia(data)!==op.moedaReferencia || assinaturaMonetaria(data.vinculos||{})!==assinaturaMonetaria(op.vinculos) || assinaturaMonetaria(data.pessoas||[])!==assinaturaMonetaria(op.pessoas)) throw new Error('Group changed');
+          const recibos=data.offlineReceipts||{};
+          if(recibos[op.id]) return data;
+          const gastos=aplicarOperacao(data.gastos,op);
+          tx.update(ref,{gastos, [`offlineReceipts.${op.id}`]:true, updatedAt:Date.now(),updatedBy:uid});
+          return {...data,gastos};
+        });
+        servidorConfirmado=true;
+        await removerOperacao(op.id);
+        if(currentUser?.uid!==uid) break;
+        filaOffline=await lerFila(uid);
+        const norm=normalizarEstruturaGrupo(op.grupo,remoto);
+        cloudGroupsCache[op.grupo]=norm;
+        if(state.grupos[op.grupo]) state.grupos[op.grupo]=sobreporFila(norm,filaOffline);
+        salvarEstadoLocal(); renderTudo();
+      }
+    };
+    if(navigator.locks) await navigator.locks.request('splitrao-sync-'+uid,executarFila); else await executarFila();
+  } catch(e) { console.warn('Fila offline preservada:',e); erroOffline=true; }
+  finally { sincronizandoOffline=false; atualizarStatusOffline(); if(currentUser?.uid===uid && state.grupos[state.grupoAtivoId]) assinarGrupoAtivo(state.grupoAtivoId); }
+}
+function exigirOnline() {
+  if (!navigator.onLine || filaOffline.length || sincronizandoOffline || gravandoLocal) { alert(t('offlineOnlineRequired')); return false; }
+  return true;
+}
+
 
 let state = {
   grupoAtivoId: DEFAULT_GROUP_ID,
@@ -760,11 +836,7 @@ function carregarEstadoLocal() {
 }
 
 function salvarEstadoLocal() {
-  try {
-    localStorage.setItem(STORAGE_KEY_LEGACY, JSON.stringify(state));
-  } catch (e) {
-    console.warn('Falha ao salvar cache local:', e);
-  }
+  if(currentUser && cachePronto) salvarCache(currentUser.uid,state).catch(e=>{console.error(e); erroOffline=true; atualizarStatusOffline();});
 }
 
 // ===== 07. CAMADA FIREBASE / NUVEM =====
@@ -779,7 +851,7 @@ function getGroupDocRef(groupId) {
 async function garantirPerfilUsuarioNaNuvem(user) {
   if (!user) return null;
   const userRef = getUserProfileRef(user.uid);
-  const snap = await getDoc(userRef);
+  const snap = await getDocFromServer(userRef);
 
   const nomeEfetivo = user.displayName || user.email?.split('@')[0] || '';
   if (nomeEfetivo && !currentUserName) {
@@ -822,14 +894,6 @@ async function garantirPerfilUsuarioNaNuvem(user) {
   if (nomeNuvem) {
     salvarNomeUsuarioLocal(nomeNuvem);
   }
-
-  await setDoc(userRef, {
-    email: user.email || data.email || '',
-    displayName: nomeNuvem || nomeEfetivo,
-    groupIds,
-    activeGroupId,
-    updatedAt: Date.now()
-  }, { merge: true });
 
   return {
     ...data,
@@ -956,16 +1020,20 @@ async function salvarGrupoNaNuvem(grupo) {
       updatedAt: Date.now(),
       updatedBy: currentUser.uid
     };
-    await runTransaction(db, async tx => {
+    const confirmado = await runTransaction(db, async tx => {
       const snap = await tx.get(groupRef);
       if (!snap.exists() || snap.data().deleted || !membrosReais(snap.data())[currentUser.uid]) throw new Error('Group unavailable');
       const remoto = snap.data();
       // Compara os vínculos pelo conteúdo, sem depender da ordem das chaves.
       if (assinaturaMonetaria(remoto.vinculos || {}) !== assinaturaMonetaria(grupo.vinculos || {})) throw new Error("Participant links changed; reload group");
       if (moedaBase(remoto) !== moedaBase(grupo) || fatorMoeda(remoto) !== fatorMoeda(grupo) || moedaReferencia(remoto) !== moedaReferencia(grupo)) throw new Error("Group currency changed; reload group");
+      payload.gastos = remoto.gastos || [];
       tx.update(groupRef, payload);
+      return {...remoto,...payload};
     });
-    cloudGroupsCache[grupo.id] = normalizarEstruturaGrupo(grupo.id, { ...payload, members: grupo.members, vinculos: grupo.vinculos, nomesPadrao: grupo.nomesPadrao });
+    cloudGroupsCache[grupo.id] = normalizarEstruturaGrupo(grupo.id, confirmado);
+    if(state.grupos[grupo.id]) state.grupos[grupo.id].gastos=sobreporFila(cloudGroupsCache[grupo.id],filaOffline).gastos;
+    salvarEstadoLocal();
     const agora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     setSaveStatus('statusSyncedAt', { time: agora });
   } catch (err) {
@@ -1102,11 +1170,12 @@ function assinarGrupoAtivo(groupId) {
 
   const groupRef = getGroupDocRef(groupId);
   unsubscribeGroupDoc = onSnapshot(groupRef, (snap) => {
-    if (isSavingCloud) return;
+    if (isSavingCloud || gravandoLocal || sincronizandoOffline || snap.metadata.fromCache) return;
+    servidorConfirmado=true; atualizarStatusOffline();
     if (snap.exists()) {
       const data = snap.data();
       const norm = normalizarEstruturaGrupo(groupId, data);
-      state.grupos[groupId] = norm;
+      state.grupos[groupId] = sobreporFila(norm,filaOffline);
       cloudGroupsCache[groupId] = norm;
       salvarEstadoLocal();
       if (state.grupoAtivoId === groupId) {
@@ -1161,10 +1230,10 @@ async function carregarGruposDoUsuario(userData) {
   const novosGrupos = {};
   for (const gid of groupIds) {
     try {
-      const snap = await getDoc(getGroupDocRef(gid));
+      const snap = await getDocFromServer(getGroupDocRef(gid));
       if (snap.exists()) {
         const norm = normalizarEstruturaGrupo(gid, await migrarVinculoLegado(gid, snap.data()));
-        novosGrupos[gid] = norm;
+        novosGrupos[gid] = sobreporFila(norm,filaOffline);
         cloudGroupsCache[gid] = norm;
       }
     } catch (e) {
@@ -1175,6 +1244,7 @@ async function carregarGruposDoUsuario(userData) {
     }
   }
 
+  if (Object.keys(novosGrupos).length === 0 && groupIds.length) throw new Error("Groups unavailable");
   if (Object.keys(novosGrupos).length === 0) {
     let padrao = criarGrupoPadrao('', 'Grupo Principal');
     const nomeEfetivo = getNomeUsuarioEfetivo();
@@ -1218,7 +1288,7 @@ function assinarPerfilUsuario(uid) {
 
   const userRef = getUserProfileRef(uid);
   unsubscribeUserDoc = onSnapshot(userRef, async (snap) => {
-    if (!snap.exists() || isSavingCloud) return;
+    if (!snap.exists() || isSavingCloud || snap.metadata.fromCache) return;
     const data = snap.data();
     if (data.displayName && data.displayName !== currentUserName) {
       salvarNomeUsuarioLocal(data.displayName);
@@ -1243,7 +1313,7 @@ function assinarPerfilUsuario(uid) {
       }
     }
 
-    if (data.activeGroupId && state.grupos[data.activeGroupId] && state.grupoAtivoId !== data.activeGroupId) {
+    if (!state.grupos[state.grupoAtivoId] && data.activeGroupId && state.grupos[data.activeGroupId]) {
       state.grupoAtivoId = data.activeGroupId;
       assinarGrupoAtivo(state.grupoAtivoId);
       mudouLista = true;
@@ -1550,22 +1620,42 @@ async function processarSessaoAuth(user) {
       return;
     }
     currentUser = user || null;
+    cachePronto=false; servidorConfirmado=false; filaOffline=[]; cloudGroupsCache={};
+    state={grupoAtivoId:DEFAULT_GROUP_ID,grupos:{}};
     if (currentUser) {
       // Não exibir nem persistir nomes de outra sessão antes de carregar o perfil.
       salvarNomeUsuarioLocal(currentUser.displayName || currentUser.email?.split('@')[0] || '');
       setSaveStatus('statusConnecting');
       try {
+        const uid=currentUser.uid;
+        const cache=await lerCache(uid);
+        filaOffline=await lerFila(uid);
+        if(currentUser?.uid!==uid) return;
+        cachePronto=true;
+        // Preferências em chave separada, sem alterar a fila de despesas.
+        const perfilLocal = await lerCache(['perfil', uid]).catch(()=>null);
+        if(currentUser?.uid!==uid) return;
+        if(perfilLocal) contaAplicarPerfil(perfilLocal, false);
+        if(cache && Object.keys(cache.grupos||{}).length) {
+          state=cache;
+          for(const [id,g] of Object.entries(state.grupos)) state.grupos[id]=sobreporFila(g,filaOffline);
+          renderAuthUI(); renderTudo(); atualizarStatusOffline();
+          assinarGrupoAtivo(state.grupoAtivoId);
+        }
+        if(!navigator.onLine) { if(!cache) mostrarFeedbackAuth(t('offlineFirstSync')); return; }
         const userData = await garantirPerfilUsuarioNaNuvem(currentUser);
         await carregarGruposDoUsuario(userData);
+        servidorConfirmado=true; atualizarStatusOffline();
         contaAplicarPerfil(userData);
         renderAuthUI();
         assinarPerfilUsuario(currentUser.uid);
+        void sincronizarOffline();
         await processarConviteDaURL();
         await processarImportacaoPendenteSplitwise();
       } catch (e) {
         console.error('Erro ao inicializar dados do usuário:', e);
         setSaveStatus('statusOffline');
-        renderTudo();
+        if(Object.keys(state.grupos).length) { renderAuthUI(); renderTudo(); } else mostrarFeedbackAuth(t('offlineFirstSync'));
       }
     } else {
       renderAuthUI();
@@ -1749,6 +1839,7 @@ function getGruposOrdenados() {
 }
 
 async function persistirOrdemGrupos(gruposOrdenados) {
+  if(!exigirOnline()) return;
   for (let i = 0; i < gruposOrdenados.length; i++) {
     const g = gruposOrdenados[i];
     g.order = i;
@@ -1934,9 +2025,7 @@ async function trocarGrupoAtivo(novoId, { abrirDetalhe = false } = {}) {
   cancelarEdicao();
   salvarEstadoLocal();
   assinarGrupoAtivo(novoId);
-  if (currentUser) {
-    await vincularGrupoAoUsuario(currentUser.uid, novoId, true);
-  }
+  // Abrir grupos locais não depende de gravação no perfil.
   if (abrirDetalhe || telaAtiva === 'detalhe') {
     abrirTelaDetalheGrupo(novoId);
   } else {
@@ -2046,6 +2135,7 @@ function solicitarNomeNovoGrupo({ perfil = false, renomear = false, nomeAtual = 
 }
 
 async function criarNovoGrupo() {
+  if(!exigirOnline()) return;
   const escolha = await solicitarNomeNovoGrupo();
   if (!escolha) return;
   let novoGrupo = criarGrupoPadrao('', escolha.nome);
@@ -2091,6 +2181,7 @@ async function criarNovoGrupo() {
 }
 
 async function renomearGrupoAtual() {
+  if(!exigirOnline()) return;
   const grupo = getGrupoAtivo();
   setMenu3DotsAberto(false);
   const novoNome = await solicitarNomeNovoGrupo({ renomear: true, nomeAtual: grupo.nome });
@@ -2138,6 +2229,7 @@ function solicitarAcaoSaidaGrupo(grupo, confirmarExclusao = false, podeExcluir =
 }
 
 async function excluirOuSairDoGrupo() {
+  if(!exigirOnline()) return;
   const grupo = getGrupoAtivo();
   const uid = currentUser?.uid;
   if (!uid) return;
@@ -2482,6 +2574,7 @@ async function editarMeuNomeV26(participante = null) {
 
 
 async function adicionarParticipante(nomeRaw, { marcarComoEu = false, semApp = false } = {}) {
+  if(!exigirOnline()) return;
   const nome = String(nomeRaw || '').trim();
   if (!nome) return false;
 
@@ -2515,6 +2608,7 @@ async function adicionarParticipante(nomeRaw, { marcarComoEu = false, semApp = f
 }
 
 async function removerParticipante(nome) {
+  if(!exigirOnline()) return;
   const grupo = getGrupoAtivo();
   if (Object.values(grupo.vinculos || {}).includes(nome)) { alert(t('multiError')); return; }
   const emUso = grupo.gastos.some(g => {
@@ -3118,10 +3212,7 @@ async function confirmarExclusaoPendente() {
   undoPendente = null;
   esconderToastUndo();
 
-  const grupo = state.grupos[pendente.groupId];
-  if (grupo) {
-    await salvarGrupoNaNuvem(grupo);
-  }
+  // A exclusão já foi registrada de forma durável.
 }
 
 async function desfazerExclusaoLancamento() {
@@ -3140,13 +3231,14 @@ async function desfazerExclusaoLancamento() {
     grupo.gastos.splice(idx, 0, pendente.item);
   }
 
-  await salvarGrupoNaNuvem(grupo);
+  try { await registrarOperacaoOffline(grupo,null,pendente.item,true); } catch(e) { grupo.gastos=grupo.gastos.filter(g=>g.id!==pendente.item.id); alert(t("offlineLocalError")); }
   if (state.grupoAtivoId === pendente.groupId) {
     renderTudo();
   }
 }
 
 async function apagarLancamento(id) {
+  if(gravandoLocal) return;
   const grupo = getGrupoAtivo();
   const idx = grupo.gastos.findIndex(g => g.id === id);
   if (idx < 0) return;
@@ -3156,7 +3248,7 @@ async function apagarLancamento(id) {
   }
 
   const [itemRemovido] = grupo.gastos.splice(idx, 1);
-  salvarEstadoLocal();
+  try { await registrarOperacaoOffline(grupo,itemRemovido,null); } catch(e) { grupo.gastos.splice(idx,0,itemRemovido); alert(t("offlineLocalError")); return; }
   renderTudo();
 
   const labelItem = itemRemovido.tipo === 'pagamento'
@@ -3173,10 +3265,7 @@ async function apagarLancamento(id) {
     if (!undoPendente || undoPendente.item.id !== itemRemovido.id) return;
     undoPendente = null;
     esconderToastUndo();
-    const gAlvo = state.grupos[groupId];
-    if (gAlvo) {
-      await salvarGrupoNaNuvem(gAlvo);
-    }
+    // Exclusão já persistida.
   }, 6000);
 
   undoPendente = {
@@ -3528,6 +3617,9 @@ function renderHistorico() {
       li.querySelector('.btn-del-gasto')?.addEventListener('click', () => apagarLancamento(g.id));
     }
 
+    if(filaOffline.some(op=>op.grupo===grupo.id && (op.depois||op.antes).id===g.id)) {
+      const relogio=document.createElement('span'); relogio.className='offline-clock'; relogio.textContent='◷'; relogio.title=t('offlinePending'); relogio.setAttribute('aria-label',t('offlinePending')); li.querySelector('.gasto-right')?.prepend(relogio);
+    }
     ul.appendChild(li);
   });
 }
@@ -4077,7 +4169,7 @@ async function exportarBackupJSON(individual = false) {
     if (isSavingCloud) throw new Error(t('backupBusy'));
     const ativo = state.grupoAtivoId, usuario = currentUser;
     let grupos = {};
-    if (usuario) {
+    if (usuario && navigator.onLine && !filaOffline.length) {
       const perfil = await getDocFromServer(getUserProfileRef(usuario.uid));
       const ids = perfil.data()?.groupIds || [];
       if (individual && !ids.includes(ativo)) throw new Error(t('backupInvalid'));
@@ -4090,6 +4182,7 @@ async function exportarBackupJSON(individual = false) {
     } else grupos = individual ? {[ativo]:getGrupoAtivo()} : state.grupos;
     if (!Object.keys(grupos).length) throw new Error(t('backupInvalid'));
     const payload = montarBackupV30(grupos, grupos[ativo] ? ativo : Object.keys(grupos)[0], individual?'group':'general');
+    payload.localSnapshot = !navigator.onLine || filaOffline.length>0;
     baixarArquivoV30(JSON.stringify(payload,null,2),'application/json',`splitrao-backup-${individual?nomeArquivoV30(grupos[ativo].nome):'geral'}-${getTodayISO()}.json`);
   } catch(e) { alert(t('importError',{detail:e.message})); }
 }
@@ -4667,6 +4760,7 @@ function renderResumoGlobalUsuario() {
 }
 
 function renderTudo() {
+  atualizarStatusOffline();
   const grupo = getGrupoAtivo();
   const adicionouUsuario = garantirUsuarioLogadoNoGrupo(grupo);
   if (adicionouUsuario) {
@@ -4996,6 +5090,7 @@ function initListeners() {
 
   document.getElementById('form-gasto')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if(gravandoLocal) return;
     const grupo = getGrupoAtivo();
     const editId = document.getElementById('edit-gasto-id')?.value || '';
     const desc = document.getElementById('desc-gasto')?.value?.trim() || '';
@@ -5045,6 +5140,7 @@ function initListeners() {
     novoGasto.valorBRL /= fator;
     novoGasto.taxaCambio /= fator;
     for (const n of Object.keys(novoGasto.divisao || {})) novoGasto.divisao[n] /= fator;
+    const antesOffline = editId ? structuredClone(grupo.gastos.find(g=>g.id===editId)||null) : null;
     if (editId) {
       const idx = grupo.gastos.findIndex(g => g.id === editId);
       if (idx >= 0) {
@@ -5061,7 +5157,7 @@ function initListeners() {
       grupo.gastos.push(novoGasto);
     }
 
-    await salvarGrupoNaNuvem(grupo);
+    try { await registrarOperacaoOffline(grupo,antesOffline,novoGasto); } catch(e) { grupo.gastos=aplicarOperacao(grupo.gastos,{antes:novoGasto,depois:antesOffline}); alert(t("offlineLocalError")); return; }
     cancelarEdicao();
     if (!editId) {
       setFormGastoVisivel(false);
@@ -5088,6 +5184,7 @@ function initListeners() {
 
   document.getElementById('form-quitar')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if(gravandoLocal) return;
     const de = document.getElementById('quitar-de')?.value;
     const para = document.getElementById('quitar-para')?.value;
     const moeda = document.getElementById('quitar-moeda')?.value || moedaBase();
@@ -5141,6 +5238,7 @@ function initListeners() {
     };
     registro.valorBRL /= fatorMoeda(grupo);
     registro.taxaCambio /= fatorMoeda(grupo);
+    const antesOffline = indice>=0 ? structuredClone(grupo.gastos[indice]) : null;
     if (indice >= 0) {
       const antigo=grupo.gastos[indice];
       if (antigo.moeda===registro.moeda && antigo.valor===registro.valor && Math.abs(antigo.taxaCambio-registro.taxaCambio)<=1e-10*Math.max(1,Math.abs(antigo.taxaCambio))) {
@@ -5150,7 +5248,7 @@ function initListeners() {
     }
     else grupo.gastos.push(registro);
 
-    await salvarGrupoNaNuvem(grupo);
+    try { await registrarOperacaoOffline(grupo,antesOffline,registro); } catch(e) { grupo.gastos=aplicarOperacao(grupo.gastos,{antes:registro,depois:antesOffline}); alert(t("offlineLocalError")); return; }
     fecharModalQuitar();
     renderTudo();
   });
@@ -5306,8 +5404,9 @@ let contaFotoRascunho = null;
 let contaSessao = 0;
 let contaOcupada = false;
 const contaEl = id => document.getElementById(id);
-function contaAplicarPerfil(data = {}) {
+function contaAplicarPerfil(data = {}, persistir = true) {
   contaPrefs = data.accountPreferences || {};
+  if (persistir && currentUser) contaSalvarPerfilLocal();
   const idioma = contaPrefs.language;
   if (['pt','en','es'].includes(idioma) && idioma !== currentLang) {
     currentLang = idioma;
@@ -5316,6 +5415,10 @@ function contaAplicarPerfil(data = {}) {
   }
   contaAplicarTema();
   contaAtualizarAvatar();
+}
+function contaSalvarPerfilLocal() {
+  if (!currentUser) return;
+  salvarCache(['perfil', currentUser.uid], {accountPreferences: contaPrefs}).catch(e=>console.warn('Cache do perfil:',e));
 }
 function contaAplicarTema() {
   const escuro = contaPrefs.theme === 'dark' || (contaPrefs.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -5398,6 +5501,7 @@ function initMinhaConta() {
       if (!mesmaSessao()) return;
       contaFotoRascunho = foto;
       contaPrefs = {...contaPrefs, photo:foto};
+      contaSalvarPerfilLocal();
       contaRenderFoto(); contaAtualizarAvatar();
       status.textContent = t('accountPhotoSaved');
     } catch (err) {
@@ -5551,7 +5655,7 @@ function initMinhaConta() {
 }
 
 // ===== 22. INICIALIZAÇÃO DO APP =====
-state = carregarEstadoLocal();
+state = {grupoAtivoId: DEFAULT_GROUP_ID, grupos:{}};
 dataGastoSelecionada = getTodayISO();
 iniciarNavegacao();
 initLanguageSwitcher();
@@ -5559,3 +5663,12 @@ initMinhaConta();
 initAuthListeners();
 initListeners();
 aplicarIdiomaNaInterface();
+// ===== 23. CONEXÃO E CONTROLES OFFLINE =====
+window.addEventListener('online',()=>{ atualizarStatusOffline(); void sincronizarOffline(); if(currentUser && cachePronto) { if(!Object.keys(state.grupos).length) void processarSessaoAuth(currentUser); else assinarPerfilUsuario(currentUser.uid); } });
+window.addEventListener('offline',()=>{servidorConfirmado=false; atualizarStatusOffline();});
+document.getElementById('offline-status')?.addEventListener('click',()=>void sincronizarOffline());
+setInterval(()=>{if(filaOffline.length && navigator.onLine) void sincronizarOffline();},15000);
+document.addEventListener('click',e=>{
+  const alvo=e.target.closest('#btn-minha-conta,#btn-multi-invite,#btn-importar-splitwise,#btn-entrar-codigo-home,#btn-restaurar-backup,#btn-imagem-grupo,#btn-logout,#btn-logout-menu,.group-drag-handle');
+  if(alvo && !exigirOnline()) {e.preventDefault();e.stopImmediatePropagation();}
+},true);

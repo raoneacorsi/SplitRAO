@@ -1,12 +1,16 @@
 // 01. Versão e arquivos do cache
-const CACHE_NAME = 'splitrao-v30.1-visual';
+const CACHE_NAME = 'splitrao-v31.2';
 const ASSETS = [
   './',
   './index.html',
   './conversor.html',
   './style.css',
-  './app.js?v=30.1',
+  './app.js?v=31.2',
+  './offline.js',
   './i18n.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js',
   './categorias-keywords.js',
   './manifest.json'
 ];
@@ -14,7 +18,7 @@ const ASSETS = [
 // 02. Instalação e limpeza de versões antigas
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS).then(()=>Promise.allSettled([cache.add('./icon-192.png'),cache.add('./icon-512.png')])))
   );
   self.skipWaiting();
 });
@@ -22,7 +26,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith('splitrao-') && k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -32,17 +36,18 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.origin !== location.origin) return;
+  const fotoGoogle = event.request.destination === 'image' && url.protocol === 'https:' && /^(?:[a-z0-9-]+\.)?googleusercontent\.com$/.test(url.hostname);
+  if (!fotoGoogle && url.origin !== location.origin && !(url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/10.12.2/'))) return;
 
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200) {
+        if (response && (response.status === 200 || (fotoGoogle && response.type === 'opaque'))) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request).then(r=>r || Response.error()))
   );
 });
