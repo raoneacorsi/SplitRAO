@@ -2269,3 +2269,8 @@ html[data-theme="dark"] #modal-conta .conta-acao {color:#7dd3fc;}
 
 /* 24. Confirmação de orçamento acima da configuração e abaixo do aviso de conexão. */
 #modal-orcamento-desativar { z-index: 140; }
+
+/* V34: ações do resumo, preservando os estilos originais. */
+.resumo-acoes-v34 {display:flex;flex-wrap:nowrap;width:100%;gap:5px;}
+.resumo-acoes-v34 button {display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;min-width:0;padding:6px clamp(3px,1vw,10px);font-size:clamp(.65rem,2.8vw,.8rem);min-height:32px;}
+.resumo-acoes-v34 svg {flex-shrink:0;width:15px;height:15px;}

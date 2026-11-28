@@ -25,6 +25,7 @@ import {
 import { LANG_STORAGE_KEY, createTranslator } from "./i18n.js";
 import { detectarCategoriaAutomatica, mapearCategoriaSplitwise } from "./categorias-keywords.js";
 
+import {Aprendizado, sugerir, mesclar as mesclarAprendizado} from "./categorias-learning.js";
 import {lerCache, salvarCache, lerFila, enfileirar, removerOperacao, aplicarOperacao, sobreporFila} from "./offline.js";
 
 // ===== 01. CONFIGURAÇÃO FIREBASE =====
@@ -236,6 +237,8 @@ let telaAtiva = 'lista'; // 'lista' | 'detalhe'
 let modoDivisaoAtual = 'igual';
 let categoriaSelecionada = null;
 let categoriaDetectadaAuto = null;
+let categoriaManualV34 = false;
+let aprendizadoV34 = null;
 let filtroCategoriaAtual = 'todas';
 let totaisAberto = false;
 let formGastoAberto = false;
@@ -1301,6 +1304,7 @@ function assinarPerfilUsuario(uid) {
       renderTudo();
     }
     contaAplicarPerfil(data);
+    void receberAprendizadoV34(data);
     renderSeletorGrupos();
     void verificarArquivosAutomaticos();
     const groupIds = Array.isArray(data.groupIds) ? data.groupIds : [];
@@ -1614,6 +1618,7 @@ function initAuthListeners() {
 }
 
 async function processarSessaoAuth(user) {
+    aprendizadoV34 = null;
     contaPrefs = {};
     arquivoExpandido=false; arquivoUltimaVerificacao=0; arquivoUidVerificacao=null;
     contaSessao++;
@@ -1637,6 +1642,10 @@ async function processarSessaoAuth(user) {
       setSaveStatus('statusConnecting');
       try {
         const uid=currentUser.uid;
+        const aprendizado = new Aprendizado(uid);
+        await aprendizado.carregar().catch(console.warn);
+        if(currentUser?.uid!==uid) return;
+        aprendizadoV34=aprendizado;
         const cache=await lerCache(uid);
         filaOffline=await lerFila(uid);
         if(currentUser?.uid!==uid) return;
@@ -1656,6 +1665,8 @@ async function processarSessaoAuth(user) {
         await carregarGruposDoUsuario(userData);
         servidorConfirmado=true; atualizarStatusOffline();
         contaAplicarPerfil(userData);
+        await receberAprendizadoV34(userData);
+        void sincronizarAprendizadoV34();
         renderAuthUI(); renderSeletorGrupos();
         void verificarArquivosAutomaticos();
         assinarPerfilUsuario(currentUser.uid);
@@ -2783,6 +2794,7 @@ function renderSeletorCategorias() {
     btn.setAttribute('aria-pressed', String(atual === cat.id));
     btn.innerHTML = `${cat.icon}<span>${escapeHTML(getNomeCategoriaTraduzido(cat.id))}</span>`;
     btn.addEventListener('click', () => {
+      categoriaManualV34 = true;
       categoriaSelecionada = cat.id;
       categoriaDetectadaAuto = null;
       atualizarBadgeCategoriaAuto();
@@ -3177,6 +3189,7 @@ function construirDivisaoParaSalvar(totalBRL) {
 }
 
 function cancelarEdicao() {
+  categoriaManualV34 = false;
   fecharMenuCategoria();
   document.getElementById('edit-gasto-id').value = '';
   document.getElementById('form-gasto')?.reset();
@@ -3200,6 +3213,7 @@ function cancelarEdicao() {
 }
 
 function iniciarEdicaoGasto(gastoId) {
+  categoriaManualV34 = false;
   const grupo = getGrupoAtivo();
   const g = grupo.gastos.find(item => item.id === gastoId);
   if (!g || g.tipo === 'pagamento') return;
@@ -5089,7 +5103,8 @@ function initListeners() {
 
   document.getElementById('desc-gasto')?.addEventListener('input', (e) => {
     if (categoriaSelecionada && categoriaSelecionada !== categoriaDetectadaAuto) return;
-    const detectada = detectarCategoriaAutomatica(e.target.value);
+    const padrao = detectarCategoriaAutomatica(e.target.value);
+    const detectada = aprendizadoV34 ? sugerir(aprendizadoV34.dados,e.target.value,padrao) : padrao;
     if (detectada) {
       categoriaSelecionada = detectada;
       categoriaDetectadaAuto = detectada;
@@ -5229,6 +5244,10 @@ function initListeners() {
     }
 
     try { await registrarOperacaoOffline(grupo,antesOffline,novoGasto); } catch(e) { grupo.gastos=aplicarOperacao(grupo.gastos,{antes:novoGasto,depois:antesOffline}); alert(t("offlineLocalError")); return; }
+    if(categoriaManualV34 && aprendizadoV34 && aprendizadoV34.uid===currentUser?.uid) {
+      try { await aprendizadoV34.aprender(novoGasto.descricao,novoGasto.categoria); } catch(e) { console.warn("Aprendizado local:",e); }
+      void sincronizarAprendizadoV34();
+    }
     cancelarEdicao();
     if (!editId) {
       setFormGastoVisivel(false);
@@ -5517,6 +5536,7 @@ function contaRenderFoto() {
 }
 function contaFechar() {
   if (contaOcupada) return;
+  contaEl('learning-confirm').classList.add('hidden');
   contaSessao++;
   contaEl('modal-conta').classList.add('hidden');
   contaEl('conta-foto-input').value = '';
@@ -5537,6 +5557,8 @@ async function contaAbrir() {
     if (!snap.exists()) throw new Error('profile missing');
     const data = snap.data();
     contaPrefs = data.accountPreferences || {};
+    await receberAprendizadoV34(data);
+    atualizarAprendizadoV34();
     contaEl('conta-nome').value = data.displayName || getNomeUsuarioEfetivo();
     contaEl('conta-email').value = currentUser.email || '';
     contaEl('conta-idioma').value = currentLang;
@@ -5556,7 +5578,34 @@ async function contaAbrir() {
     contaEl('conta-salvar').disabled = false;
   } catch(e) { if (sessao === contaSessao) status.textContent = t('accountError'); }
 }
+// ===== 24. CATEGORIZAÇÃO PERSONALIZADA =====
+function atualizarAprendizadoV34(){
+  const a=aprendizadoV34;
+  contaEl('learning-enabled').checked=a?.dados.ativo!==false;
+  contaEl('learning-count').textContent=String(a?.dados.itens.length||0);
+}
+async function receberAprendizadoV34(data){
+  try {await aprendizadoV34?.receber(data.categoryLearning);atualizarAprendizadoV34();} catch(e){console.warn('Aprendizado:',e);}
+}
+async function sincronizarAprendizadoV34(){
+  const a=aprendizadoV34,uid=currentUser?.uid;
+  if(!a||a.uid!==uid||!navigator.onLine||!servidorConfirmado)return;
+  try {await a.sincronizar(dados=>runTransaction(db,async tx=>{
+    if(currentUser?.uid!==uid)throw new Error('Sessão alterada');
+    const ref=getUserProfileRef(uid),snap=await tx.get(ref);
+    if(!snap.exists())throw new Error('Perfil ausente');
+    const remoto=snap.data().categoryLearning||{};
+    if(Date.now()-(remoto.ultimo||0)<86400000)return null;
+    const resultado={...mesclarAprendizado(remoto,dados),ultimo:Date.now()};
+    tx.update(ref,{categoryLearning:resultado});return resultado;
+  }));}catch(e){console.warn('Sincronização de categorias:',e);}
+}
 function initMinhaConta() {
+  contaEl('learning-enabled').onchange=async e=>{try{await aprendizadoV34?.ativar(e.target.checked);void sincronizarAprendizadoV34();}catch(err){contaEl('conta-status').textContent=t('learningError');}};
+  contaEl('learning-clear').onclick=()=>{contaEl('learning-confirm').classList.remove('hidden');};
+  contaEl('learning-cancel').onclick=()=>contaEl('learning-confirm').classList.add('hidden');
+  contaEl('learning-confirm-btn').onclick=async()=>{try{await aprendizadoV34?.limpar();atualizarAprendizadoV34();contaEl('learning-confirm').classList.add('hidden');void sincronizarAprendizadoV34();}catch(err){contaEl('conta-status').textContent=t('learningError');}};
+
   contaEl('btn-minha-conta').addEventListener('click', contaAbrir);
   for (const id of ['conta-fechar','conta-cancelar']) contaEl(id).onclick = contaFechar;
   contaEl('modal-conta').onclick = e => { if(e.target === contaEl('modal-conta')) contaFechar(); };
@@ -5899,7 +5948,7 @@ function renderOrcamento(){
   sec.classList.toggle('hidden',!Object.keys(cats).length);
   if(sec.dataset.grupo!==g?.id){sec.open=false;sec.dataset.grupo=g?.id||'';}
   orcEl('orcamento-categorias-barras').innerHTML=Object.keys(cats).map(c=>htmlOrcamento(g,false,c)).join('');
-  orcEl('btn-orcamento-resumo').classList.toggle('hidden',!!html);
+  orcEl('btn-orcamento-resumo').classList.remove('hidden');
   renderPlanejamentoV332(g);
 }
 function mostrarAvisoV33(titulo,mensagem){
@@ -6011,3 +6060,7 @@ function renderPlanejamentoV332(g){
   if(p.forecast){if(f){linha('planDays',String(f.restantes));linha('planAverage',f.media===null?'—':fmt(f.media));linha('planProjection',f.projecao===null?'—':fmt(f.projecao));linha('planDaily',f.diario===null?'—':fmt(f.diario));}else linha('planForecast','— '+t('planNeedsPeriod'));}
   el.classList.toggle('hidden',!el.childElementCount);
 }
+
+// Verificação local periódica; sem leitura de rede quando não há pendências.
+setInterval(()=>void sincronizarAprendizadoV34(),300000);
+window.addEventListener("online",()=>void sincronizarAprendizadoV34());
