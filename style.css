@@ -2298,3 +2298,9 @@ html[data-theme="dark"] #modal-conta .conta-acao {color:#7dd3fc;}
 .stats-swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .stats-point-detail:not(:empty){padding:8px;border:1px solid var(--border);border-radius:8px;font-size:.85rem;text-align:center}
 .stats-line circle{cursor:pointer}
+
+/* 35.4 — ícones de interface */
+.ui-icon { display:inline-block; flex-shrink:0; vertical-align:middle; }
+button > .ui-icon:not(:only-child), h2 > .ui-icon:not(:only-child), .exchange-title > .ui-icon { margin-inline-end:4px; }
+.dropdown-item > .ui-icon { margin-inline-end:0; }
+.btn-close > .ui-icon { display:block; }

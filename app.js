@@ -1,3 +1,4 @@
+import { icone, textoComIcone, hidratarIcones } from "./icons.js";
 import { pesquisarGastos, calcularEstatisticas } from "./estatisticas.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -55,55 +56,55 @@ const DEFAULT_GROUP_ID = 'grp_padrao';
 const CATEGORIAS = [
   {
     "id": "Mercado",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 3h2l3 13h12l3-10H5\"/><circle cx=\"9\" cy=\"21\" r=\"1\"/><circle cx=\"18\" cy=\"21\" r=\"1\"/></svg>"
+    "icon": icone("categoria-28",15)
   },
   {
     "id": "Comer fora",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 3v7a3 3 0 0 0 6 0V3M7 3v19M20 3c-5 3-5 10 0 10v9\"/></svg>"
+    "icon": icone("categoria-29",15)
   },
   {
     "id": "Entretenimento",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"4\"/><path d=\"M6 12h6m-3-3v6m7-3h.01m3 2h.01\"/></svg>"
+    "icon": icone("categoria-30",15)
   },
   {
     "id": "Transporte",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"3\" width=\"16\" height=\"16\" rx=\"3\"/><path d=\"M4 11h16M8 19v3m8-3v3M8 15h.01m8 0h.01\"/></svg>"
+    "icon": icone("categoria-31",15)
   },
   {
     "id": "Saúde",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21 3 12a5 5 0 0 1 9-5 5 5 0 0 1 9 5z\"/><path d=\"M4 12h5l2-4 3 8 2-4h4\"/></svg>"
+    "icon": icone("categoria-32",15)
   },
   {
     "id": "Casa",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 10 9-8 9 8v11H3zM9 21v-8h6v8\"/></svg>"
+    "icon": icone("categoria-33",15)
   },
   {
     "id": "Educação",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m2 9 10-5 10 5-10 5zM6 11v6l6 3 6-3v-6m4-2v8\"/></svg>"
+    "icon": icone("categoria-34",15)
   },
   {
     "id": "Presentes",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/><path d=\"M5 12v9h14v-9M12 8v13M12 8C2 8 6-1 12 8c6-9 10 0 0 0\"/></svg>"
+    "icon": icone("categoria-35",15)
   },
   {
     "id": "Lazer",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m2 21 10-18 10 18zM8 21l4-8 4 8\"/></svg>"
+    "icon": icone("categoria-36",15)
   },
   {
     "id": "Vestuário",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0z\"/></svg>"
+    "icon": icone("categoria-37",15)
   },
   {
     "id": "Seguros / Impostos",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 2 9 4v6c0 5-5 9-9 10-4-1-9-5-9-10V6zM8 12l3 3 5-6\"/></svg>"
+    "icon": icone("categoria-38",15)
   },
   {
     "id": "Animais de estimação",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><ellipse cx=\"5\" cy=\"9\" rx=\"2\" ry=\"3\"/><ellipse cx=\"10\" cy=\"5\" rx=\"2\" ry=\"3\"/><ellipse cx=\"15\" cy=\"5\" rx=\"2\" ry=\"3\"/><ellipse cx=\"20\" cy=\"9\" rx=\"2\" ry=\"3\"/><path d=\"M6 18c0-3 4-7 6-7s6 4 6 7c0 5-4 2-6 2s-6 3-6-2z\"/></svg>"
+    "icon": icone("categoria-39",15)
   },
   {
     "id": "Geral",
-    "icon": "<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"3\"/><path d=\"M7 12h.01m5 0h.01m5 0h.01\"/></svg>"
+    "icon": icone("categoria-40",15)
   }
 ];
 // Categorias antigas preservadas para histórico e edição.
@@ -613,11 +614,11 @@ function setSaveStatus(statusKey, extraVars = {}) {
   el.setAttribute('aria-label', textoCompleto);
 
   if (statusKey === 'statusSyncedAt') {
-    el.textContent = '🟢';
+    el.innerHTML = icone("circle",12); el.style.color = "#16a34a";
   } else if (statusKey === 'statusSaving' || statusKey === 'statusConnecting') {
-    el.textContent = '🟡';
+    el.innerHTML = icone("circle",12); el.style.color = "#ca8a04";
   } else {
-    el.textContent = '🔴';
+    el.innerHTML = icone("circle",12); el.style.color = "#dc2626";
   }
 }
 
@@ -1711,7 +1712,8 @@ function aplicarIdiomaNaInterface() {
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.dataset.i18n;
     const trad = t(key);
-    if (trad) el.textContent = trad;
+    if (trad) textoComIcone(el, trad, key);
+    
   });
 
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
@@ -1732,6 +1734,7 @@ function aplicarIdiomaNaInterface() {
 
   for(const id of ['moeda-gasto','novo-grupo-moeda','quitar-moeda']) preencherMoedas(document.getElementById(id));
   atualizarTituloQuitar();
+  hidratarIcones();
   atualizarBandeiraAtualUI();
 
   setModoAuth(authMode);
@@ -1743,7 +1746,7 @@ function aplicarIdiomaNaInterface() {
   const btnSubmitGasto = document.getElementById('btn-submit-gasto');
   const editIdAtual = document.getElementById('edit-gasto-id')?.value || '';
   if (btnSubmitGasto) {
-    btnSubmitGasto.textContent = editIdAtual ? t('updateExpenseBtn') : t('saveExpenseBtn');
+    textoComIcone(btnSubmitGasto, editIdAtual ? t('updateExpenseBtn') : t('saveExpenseBtn'), editIdAtual ? 'updateExpenseBtn' : 'saveExpenseBtn');
   }
 
   renderTudo();
@@ -2044,7 +2047,7 @@ function renderSeletorGrupos() {
       const foto = g.image || g.photo || '';
       const thumbHTML = foto
         ? `<img src="${escapeHTML(foto)}" alt="${escapeHTML(g.nome)}">`
-        : `<span class="group-list-thumb-fallback">👥</span>`;
+        : `<span class="group-list-thumb-fallback">${icone("users",16)}</span>`;
 
       const { texto: saldoTexto, classe: saldoClasse } = getTextoSaldoUsuarioNoGrupo(g);
 
@@ -2767,7 +2770,7 @@ function renderListaPessoas() {
     const btnRem = document.createElement('button');
     btnRem.type = 'button';
     btnRem.className = 'tag-remove';
-    btnRem.textContent = '×';
+    btnRem.innerHTML = icone('x',16);
     btnRem.title = t('removeLabel');
     btnRem.addEventListener('click', () => removerParticipante(pessoa));
 
@@ -2845,7 +2848,7 @@ function atualizarSeletorMoedaUI() {
   boxCambio?.classList.remove('hidden');
   if (currCodeEl) currCodeEl.textContent = moeda;
   document.getElementById('exchange-base-code').textContent = moedaBase();
-  if (titleEl) titleEl.textContent = t('exchangeTitle', { curr: moeda, base: moedaBase() });
+  if (titleEl) textoComIcone(titleEl, t('exchangeTitle', { curr: moeda, base: moedaBase() }), 'exchangeTitle');
 
   const inputTaxa = document.getElementById('taxa-cambio');
   const grupo = getGrupoAtivo();
@@ -3284,7 +3287,7 @@ function iniciarEdicaoGasto(gastoId) {
   document.getElementById('card-form-gasto')?.classList.add('editing-mode');
   document.getElementById('titulo-form-gasto').textContent = t('sec2TitleEdit');
   document.getElementById('btn-cancelar-edicao')?.classList.remove('hidden');
-  document.getElementById('btn-submit-gasto').textContent = t('updateExpenseBtn');
+  textoComIcone(document.getElementById('btn-submit-gasto'), t('updateExpenseBtn'), 'updateExpenseBtn');
   document.getElementById('card-form-gasto')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -3579,7 +3582,7 @@ function renderSaldosEAcertos() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn-quitar-rapido';
-    btn.textContent = t('quickSettleBtn');
+    textoComIcone(btn, t('quickSettleBtn'), 'quickSettleBtn');
     btn.addEventListener('click', () => abrirModalQuitar(tr.de, tr.para, tr.valor.toFixed(2)));
 
     li.appendChild(texto);
@@ -3668,8 +3671,8 @@ function renderHistorico() {
         </div>
         <div class="gasto-right">
           <span class="gasto-valor pagamento-val">${escapeHTML(valorDisplay)}</span>
-          <button type="button" class="btn-icon-action btn-edit-gasto" title="${escapeHTML(t('editPaymentTitle'))}">✎</button>
-          <button type="button" class="btn-icon-action btn-del-gasto" title="Apagar">🗑</button>
+          <button type="button" class="btn-icon-action btn-edit-gasto" title="${escapeHTML(t('editPaymentTitle'))}">${icone("edit",16)}</button>
+          <button type="button" class="btn-icon-action btn-del-gasto" title="Apagar">${icone("trash",16)}</button>
         </div>
       `;
       li.querySelector('.btn-edit-gasto')?.addEventListener('click', () => abrirModalQuitar('', '', '', g));
@@ -3696,8 +3699,8 @@ function renderHistorico() {
         </div>
         <div class="gasto-right">
           <span class="gasto-valor">${escapeHTML(valorDisplay)}</span>
-          <button type="button" class="btn-icon-action btn-edit-gasto" title="Editar">✎</button>
-          <button type="button" class="btn-icon-action btn-del-gasto" title="Apagar">🗑</button>
+          <button type="button" class="btn-icon-action btn-edit-gasto" title="Editar">${icone("edit",16)}</button>
+          <button type="button" class="btn-icon-action btn-del-gasto" title="Apagar">${icone("trash",16)}</button>
         </div>
       `;
 
@@ -5292,8 +5295,8 @@ function initListeners() {
     } catch {}
     if (btn) {
       const prev = btn.textContent;
-      btn.textContent = t('copiedBtn');
-      setTimeout(() => { btn.textContent = prev; }, 1600);
+      textoComIcone(btn, t('copiedBtn'), 'copiedBtn');
+      setTimeout(() => { textoComIcone(btn, prev, 'copyWhatsAppBtn'); }, 1600);
     }
   };
 
@@ -5712,7 +5715,7 @@ function renderArquivados() {
       const linha=document.createElement('div'); linha.className='arquivo-linha';
       const item=document.createElement('button'); item.type='button'; item.className='group-list-item arquivo-card';
       const foto=g.image||g.photo||''; const saldo=getTextoSaldoUsuarioNoGrupo(g);
-      item.innerHTML=`<span class="group-list-thumb">${foto?`<img src="${escapeHTML(foto)}" alt="">`:'<span class="group-list-thumb-fallback">👥</span>'}</span><span class="group-list-info"><span class="group-list-name">${escapeHTML(g.nome)}</span><span class="group-list-balance ${saldo.classe}">${escapeHTML(saldo.texto)}</span>${htmlOrcamento(g,true)}</span><span class="group-list-chevron">›</span>`;
+      item.innerHTML=`<span class="group-list-thumb">${foto?`<img src="${escapeHTML(foto)}" alt="">`:`<span class="group-list-thumb-fallback">${icone("users",16)}</span>`}</span><span class="group-list-info"><span class="group-list-name">${escapeHTML(g.nome)}</span><span class="group-list-balance ${saldo.classe}">${escapeHTML(saldo.texto)}</span>${htmlOrcamento(g,true)}</span><span class="group-list-chevron">›</span>`;
       item.onclick=()=>{arqEl('modal-arquivados').classList.add('hidden'); void trocarGrupoAtivo(g.id,{abrirDetalhe:true});}; if(!modal) anexarGestoArquivo(item,g.id,true); linha.append(item);
       if(modal) { const b=document.createElement('button'); b.type='button'; b.className='btn-secondary'; b.textContent=t('archiveRestore'); b.onclick=()=>confirmarArquivo(g.id); linha.append(b); }
       lista.append(linha);

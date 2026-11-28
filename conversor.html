@@ -127,10 +127,12 @@
   <script type="module">
     // Reutiliza o idioma salvo pelo aplicativo principal.
     import { classificarImportacao as mapearCategoria } from './categorias-keywords.js';
+    import { icone, textoComIcone, hidratarIcones } from './icons.js';
     import { LANG_STORAGE_KEY, createTranslator } from './i18n.js';
     const { t, getNomeCategoriaTraduzido } = createTranslator(() => localStorage.getItem(LANG_STORAGE_KEY) || 'pt');
     document.documentElement.lang = localStorage.getItem(LANG_STORAGE_KEY) || 'pt';
-    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n]').forEach(el => { textoComIcone(el, t(el.dataset.i18n), el.dataset.i18n); });
+    hidratarIcones();
     document.getElementById('grupo-nome').value = t('converterDefault');
 
     const SPLITWISE_IMPORT_KEY = 'raodev_splitwise_pending_import';
@@ -271,7 +273,7 @@
         .join(' • ');
 
       resumoDiv.innerHTML = `
-        <strong>${t('converterReady', { n: lancamentos.length })}</strong><br>
+        <strong>${icone('check',16)} ${t('converterReady', { n: lancamentos.length }).replace(/^✅\s*/, '')}</strong><br>
         <small>${resumoCats || t('converterPayments')}</small>
       `;
       painelConfig.classList.remove('hidden');
