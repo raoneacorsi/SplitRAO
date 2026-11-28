@@ -1966,7 +1966,7 @@ function anexarGestoArquivo(item, id, restaurar) {
     window.removeEventListener('pointermove', mover);
     window.removeEventListener('pointerup', soltar);
     window.removeEventListener('pointercancel', cancelar);
-    item.removeEventListener('lostpointercapture', cancelar);
+    item.removeEventListener('lostpointercapture', perdeuCaptura);
     if (item.hasPointerCapture(ev.pointerId)) item.releasePointerCapture(ev.pointerId);
     item.classList.remove('arquivo-swipe-ativo');
     item.style.setProperty('--arquivo-deslocamento', '0px');
@@ -1991,13 +1991,17 @@ function anexarGestoArquivo(item, id, restaurar) {
     item.style.setProperty('--arquivo-deslocamento', `${gesto.dx}px`);
   }
   const soltar = ev => limpar(ev, true), cancelar = ev => limpar(ev, false);
+  // No toque, a captura implícita pode pertencer a um filho do cartão.
+  // A transferência para o cartão dispara lostpointercapture no filho.
+  // Ignorar esse evento propagado; cancelar somente se o cartão perder a captura.
+  const perdeuCaptura = ev => { if (ev.target === item) cancelar(ev); };
   item.addEventListener('pointerdown', ev => {
     if (gesto || ev.isPrimary === false || ev.button !== 0 || ev.target.closest('.group-drag-handle')) return;
     gesto = {id:ev.pointerId,x:ev.clientX,y:ev.clientY,dx:0,horizontal:false};
     window.addEventListener('pointermove', mover, {passive:false});
     window.addEventListener('pointerup', soltar);
     window.addEventListener('pointercancel', cancelar);
-    item.addEventListener('lostpointercapture', cancelar);
+    item.addEventListener('lostpointercapture', perdeuCaptura);
   });
   item.addEventListener('click', ev => {
     if (ev.detail !== 0 && Date.now() < bloquearAte) { ev.preventDefault(); ev.stopImmediatePropagation(); }
