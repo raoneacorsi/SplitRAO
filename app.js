@@ -222,7 +222,7 @@ async function sincronizarOffline() {
   finally { sincronizandoOffline=false; atualizarStatusOffline(); if(currentUser?.uid===uid && state.grupos[state.grupoAtivoId]) assinarGrupoAtivo(state.grupoAtivoId); }
 }
 function exigirOnline() {
-  if (!navigator.onLine || filaOffline.length || sincronizandoOffline || gravandoLocal) { alert(t('offlineOnlineRequired')); return false; }
+  if (!navigator.onLine || filaOffline.length || sincronizandoOffline || gravandoLocal) { mostrarAvisoV33('connectionTitle','offlineOnlineRequired'); return false; }
   return true;
 }
 
@@ -277,6 +277,9 @@ function fecharModalPeloVoltar() {
     'modal-novo-grupo': 'btn-fechar-novo-grupo',
     'modal-sair-grupo': 'btn-fechar-sair-grupo',
     'modal-convite': 'btn-fechar-convite',
+    'modal-orcamento': 'orcamento-fechar',
+    'modal-orcamento-desativar': 'orcamento-desativar-cancelar',
+    'modal-aviso-v33': 'aviso-v33-fechar',
     'modal-v26': 'v26-cancelar',
     'modal-global': 'btn-fechar-global',
     'modal-quitar': 'btn-fechar-quitar',
@@ -806,6 +809,7 @@ function normalizarEstruturaGrupo(id, raw) {
     moedaBase: moedaBase(g),
     moedaReferencia: moedaReferencia(g),
     fatoresMoeda: { ...(g.fatoresMoeda || {}) },
+    orcamento: normalizarOrcamento(g.orcamento),
     gastos: gastosNormalizados,
     taxasCambio: g.taxasCambio && typeof g.taxasCambio === 'object' ? g.taxasCambio : {}
   };
@@ -2034,7 +2038,7 @@ function renderSeletorGrupos() {
         <span class="group-list-thumb">${thumbHTML}</span>
         <span class="group-list-info">
           <span class="group-list-name">${escapeHTML(g.nome)}</span>
-          <span class="group-list-balance ${saldoClasse}">${escapeHTML(saldoTexto)}</span>
+          <span class="group-list-balance ${saldoClasse}">${escapeHTML(saldoTexto)}</span>${htmlOrcamento(g,true)}
         </span>
         <span class="group-drag-handle" title="Arrastar para reordenar" aria-label="Arrastar para reordenar">⋮⋮</span>
         <span class="group-list-chevron">›</span>
@@ -4840,6 +4844,7 @@ function renderTudo() {
   renderSeletorCategorias();
   renderAreaDivisao();
   renderSaldosEAcertos();
+  renderOrcamento();
   renderResumoGlobalUsuario();
   renderFiltroCategorias();
   renderHistorico();
@@ -4915,7 +4920,7 @@ function initListeners() {
       const atualizar=async()=>{
         const token=++pedido, destino=sel.value;
         const conhecida=sel.value===referencia || grupo.fatoresMoeda?.[sel.value]>0;
-        label.hidden=sel.value===origem || conhecida || (!grupo.gastos.length && !Object.keys(grupo.fatoresMoeda||{}).length);
+        label.hidden=sel.value===origem || conhecida || (!grupo.gastos.length && !Object.keys(grupo.fatoresMoeda||{}).length && !grupo.orcamento);
         label.replaceChildren(document.createTextNode(`1 ${origem} = ${sel.value} `),taxa);
         taxa.value=''; status.textContent='';
         if(label.hidden)return;
@@ -4930,9 +4935,9 @@ function initListeners() {
       sel.onchange=atualizar; corpo.append(sel,aviso,label,status); adicionarBuscaMoeda(sel); atualizar();
       botaoV26(corpo,t('saveGroupName'),()=>{
         if(sel.value===origem){fechar(null);return;}
-        const f=sel.value===referencia?1:grupo.fatoresMoeda?.[sel.value] || ((grupo.gastos.length || Object.keys(grupo.fatoresMoeda||{}).length)?Number(taxa.value)*fatorMoeda(grupo):1);
+        const f=sel.value===referencia?1:grupo.fatoresMoeda?.[sel.value] || ((grupo.gastos.length || Object.keys(grupo.fatoresMoeda||{}).length || grupo.orcamento)?Number(taxa.value)*fatorMoeda(grupo):1);
         if(!(f>0 && Number.isFinite(f))){alert(t('baseRateRequired'));return;}
-        if(grupo.gastos.length && !confirm(t('currencyConfirm',{from:origem,to:sel.value})))return;
+        if((grupo.gastos.length || grupo.orcamento) && !confirm(t('currencyConfirm',{from:origem,to:sel.value})))return;
         fechar({moeda:sel.value,fator:f});
       });
     });
@@ -4941,7 +4946,7 @@ function initListeners() {
       const atualizado=await runTransaction(db,async tx=>{
         const ref=getGroupDocRef(grupo.id), snap=await tx.get(ref), remoto=snap.data();
         if(!snap.exists() || !membrosReais(remoto)[currentUser.uid] || moedaBase(remoto)!==origem || fatorMoeda(remoto)!==fatorMoeda(grupo) || assinaturaMonetaria(normalizarEstruturaGrupo(grupo.id,remoto).gastos)!==assinaturaMonetaria(grupo.gastos||[]))throw new Error('Group changed');
-        const vazio=!grupo.gastos.length && !Object.keys(grupo.fatoresMoeda||{}).length;
+        const vazio=!grupo.gastos.length && !Object.keys(grupo.fatoresMoeda||{}).length && !normalizarOrcamento(remoto.orcamento);
         const config={moedaBase:escolha.moeda,moedaReferencia:vazio?escolha.moeda:referencia,fatoresMoeda:vazio?{}:{...(remoto.fatoresMoeda||{}),[escolha.moeda]:escolha.fator},taxasCambio:{}};
         tx.update(ref,config); return config;
       });
@@ -5486,9 +5491,13 @@ function contaSalvarPerfilLocal() {
   if (!currentUser) return;
   salvarCache(['perfil', currentUser.uid], {accountPreferences: contaPrefs}).catch(e=>console.warn('Cache do perfil:',e));
 }
+// Tema global, com preferência local para a abertura offline.
 function contaAplicarTema() {
-  const escuro = contaPrefs.theme === 'dark' || (contaPrefs.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  for (const id of ['modal-conta','modal-conta-senha','modal-conta-excluir']) contaEl(id).classList.toggle('conta-escura', escuro);
+  const tema = contaPrefs.theme || localStorage.getItem('splitrao-theme') || 'light';
+  const escuro = tema === 'dark' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = escuro ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = escuro ? '#111827' : '#0284c7';
+  try { localStorage.setItem('splitrao-theme', tema); } catch (_) {}
 }
 function contaAtualizarAvatar() {
   const avatar = contaEl('user-avatar');
@@ -5747,7 +5756,7 @@ function renderArquivados() {
       const linha=document.createElement('div'); linha.className='arquivo-linha';
       const item=document.createElement('button'); item.type='button'; item.className='group-list-item arquivo-card';
       const foto=g.image||g.photo||''; const saldo=getTextoSaldoUsuarioNoGrupo(g);
-      item.innerHTML=`<span class="group-list-thumb">${foto?`<img src="${escapeHTML(foto)}" alt="">`:'<span class="group-list-thumb-fallback">👥</span>'}</span><span class="group-list-info"><span class="group-list-name">${escapeHTML(g.nome)}</span><span class="group-list-balance ${saldo.classe}">${escapeHTML(saldo.texto)}</span></span><span class="group-list-chevron">›</span>`;
+      item.innerHTML=`<span class="group-list-thumb">${foto?`<img src="${escapeHTML(foto)}" alt="">`:'<span class="group-list-thumb-fallback">👥</span>'}</span><span class="group-list-info"><span class="group-list-name">${escapeHTML(g.nome)}</span><span class="group-list-balance ${saldo.classe}">${escapeHTML(saldo.texto)}</span>${htmlOrcamento(g,true)}</span><span class="group-list-chevron">›</span>`;
       item.onclick=()=>{arqEl('modal-arquivados').classList.add('hidden'); void trocarGrupoAtivo(g.id,{abrirDetalhe:true});}; if(!modal) anexarGestoArquivo(item,g.id,true); linha.append(item);
       if(modal) { const b=document.createElement('button'); b.type='button'; b.className='btn-secondary'; b.textContent=t('archiveRestore'); b.onclick=()=>confirmarArquivo(g.id); linha.append(b); }
       lista.append(linha);
@@ -5843,6 +5852,125 @@ function initArquivamento() {
   setInterval(()=>void verificarArquivosAutomaticos(),300000);
 }
 
+// ===== 21.1. ORÇAMENTO COMPARTILHADO (V33) =====
+// Limite na referência monetária fixa; não altera despesas nem saldos.
+function dataOrcamentoValida(v) {
+  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d=new Date(v+'T00:00:00Z'); return Number.isFinite(+d)&&d.toISOString().slice(0,10)===v;
+}
+function normalizarOrcamento(o) {
+  if(!o||!['total','week','month','custom'].includes(o.tipo)) return null;
+  const limite=Number.isFinite(o.limite)&&o.limite>0?o.limite:0;
+  const categorias=Object.fromEntries(CATEGORIAS.filter(c=>Number.isFinite(o.categorias?.[c.id])&&o.categorias[c.id]>0).map(c=>[c.id,o.categorias[c.id]]));
+  if(!limite&&!Object.keys(categorias).length)return null;
+  if(o.tipo==='custom'&&(!dataOrcamentoValida(o.inicio)||!dataOrcamentoValida(o.fim)||o.inicio>o.fim))return null;
+  return {limite,tipo:o.tipo,...(Object.keys(categorias).length?{categorias}:{}),...(o.tipo==='custom'?{inicio:o.inicio,fim:o.fim}:{})};
+}
+function periodoOrcamento(o, hoje=getTodayISO()) {
+  if(o.tipo==='total')return null;
+  if(o.tipo==='custom')return [o.inicio,o.fim];
+  const d=new Date(hoje+'T00:00:00Z'), iso=v=>v.toISOString().slice(0,10);
+  if(o.tipo==='month')return [hoje.slice(0,7)+'-01',iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)))];
+  d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7); const inicio=iso(d); d.setUTCDate(d.getUTCDate()+6); return [inicio,iso(d)];
+}
+function calcularOrcamento(g, hoje=getTodayISO(), categoria=null) {
+  const o=normalizarOrcamento(g?.orcamento); if(!o)return null;
+  const periodo=periodoOrcamento(o,hoje), limite=(categoria?o.categorias?.[categoria]:o.limite)*fatorMoeda(g);
+  if(!(limite>0))return null;
+  const gasto=(g.gastos||[]).filter(x=>{if(x.tipo==='pagamento'||(categoria&&x.categoria!==categoria))return false;if(!periodo)return true;const d=normalizarDataISOOrdenacao(x.data);return dataOrcamentoValida(d)&&d>=periodo[0]&&d<=periodo[1];}).reduce((n,x)=>n+getValorEmBRL(x,g),0);
+  const pct=gasto/limite*100, cor=pct>=100?'var(--budget-red)':pct>=90?'var(--budget-orange)':pct>=80?'var(--budget-yellow)':'var(--budget-green)';
+  return {o,periodo,limite,gasto,pct,cor};
+}
+function htmlOrcamento(g, compacto=false, categoria=null) {
+  const r=calcularOrcamento(g,getTodayISO(),categoria); if(!r)return '';
+  const {o,periodo,limite,gasto,pct,cor}=r, e=escapeHTML, moeda=moedaBase(g), fmt=n=>e(formatMoney(n,moeda)), percent=e(new Intl.NumberFormat(currentLang,{maximumFractionDigits:1}).format(pct)+'%');
+  const barra=`<span class="orcamento-barra"><span style="width:${Math.max(0,Math.min(100,pct))}%;background:${cor}"></span></span>`;
+  if(compacto)return `<span class="orcamento-mini" aria-label="${e(t('budgetName'))} ${percent}">${barra}<span style="color:${cor}">${percent}</span></span>`;
+  const tipo=t({total:'budgetTotal',week:'budgetWeek',month:'budgetMonth',custom:'budgetCustom'}[o.tipo]);
+  return `<button type="button" class="orcamento-detalhe" aria-label="${e(t('budgetConfigure'))}"><span class="orcamento-linha"><strong>${categoria?e(getNomeCategoriaTraduzido(categoria)):e(t('budgetName'))}</strong><span style="color:${cor}">${percent} · ✎</span></span><small>${e(tipo)}${periodo?' · '+e(formatDateBR(periodo[0])+' – '+formatDateBR(periodo[1])):''}</small><span class="orcamento-linha"><span>${e(t('budgetSpent'))}: ${fmt(gasto)}</span><span>${e(t('budgetLimit'))}: ${fmt(limite)}</span></span>${barra}<span class="orcamento-linha"><span>${e(t(gasto>limite?'budgetExceeded':'budgetRemaining'))}</span><strong style="color:${cor}">${fmt(Math.abs(limite-gasto))}</strong></span></button>`;
+}
+const orcEl=id=>document.getElementById(id);
+let orcEdicao=null, orcSalvando=false;
+function renderOrcamento(){
+  const g=getGrupoAtivo(), html=htmlOrcamento(g);
+  const el=orcEl('orcamento-resumo');el.innerHTML=html;el.classList.toggle('hidden',!html);
+  const cats=normalizarOrcamento(g?.orcamento)?.categorias||{};
+  const sec=orcEl('orcamento-categorias-resumo');
+  sec.classList.toggle('hidden',!Object.keys(cats).length);
+  if(sec.dataset.grupo!==g?.id){sec.open=false;sec.dataset.grupo=g?.id||'';}
+  orcEl('orcamento-categorias-barras').innerHTML=Object.keys(cats).map(c=>htmlOrcamento(g,false,c)).join('');
+  orcEl('btn-orcamento-resumo').classList.toggle('hidden',!!html);
+  renderPlanejamentoV332(g);
+}
+function mostrarAvisoV33(titulo,mensagem){
+  orcEl('aviso-v33-titulo').textContent=t(titulo);orcEl('aviso-v33-texto').textContent=t(mensagem);orcEl('modal-aviso-v33').classList.remove('hidden');orcEl('aviso-v33-ok').focus();
+}
+function abrirOrcamento(){
+  setMenu3DotsAberto(false); if(!currentUser||orcSalvando||!exigirOnline())return;
+  const g=getGrupoAtivo(), o=normalizarOrcamento(g.orcamento); if(!state.grupos[g.id])return;
+  orcEdicao={id:g.id,uid:currentUser.uid,base:moedaBase(g),ref:moedaReferencia(g),fator:fatorMoeda(g),original:o};
+  orcEl('orcamento-label').textContent=t('budgetLimit')+' ('+moedaBase(g)+')';
+  orcEl('orcamento-valor').value=o?.limite?(o.limite*fatorMoeda(g)).toFixed(2):'';orcEdicao.valorInicial=orcEl('orcamento-valor').value;
+  orcEl('orcamento-tipo').value=o?.tipo||'total';orcEl('orcamento-inicio').value=o?.inicio||getTodayISO();orcEl('orcamento-fim').value=o?.fim||getTodayISO();
+  orcEl('orcamento-categorias-config').open=false;
+  orcEdicao.catInicial={};
+  orcEl('orcamento-categorias-campos').innerHTML=CATEGORIAS.map((c,i)=>{const v=o?.categorias?.[c.id]?(o.categorias[c.id]*orcEdicao.fator).toFixed(2):'';orcEdicao.catInicial[c.id]=v;return `<label class="orcamento-cat-campo" for="orc-cat-${i}">${c.icon}<span>${escapeHTML(getNomeCategoriaTraduzido(c.id))}</span><input id="orc-cat-${i}" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="${escapeHTML(t('budgetNoLimit'))}" value="${v}"></label>`;}).join('');
+  const prefs=preferenciasPlanejamento(g);
+  orcEl('plan-forecast').checked=!!prefs.forecast;
+  atualizarDatasOrcamento();atualizarSomaCategorias();
+  orcEl('orcamento-remover').classList.toggle('hidden',!o);orcEl('orcamento-erro').textContent='';orcEl('orcamento-tipo').onchange();orcEl('modal-orcamento').classList.remove('hidden');
+}
+async function salvarOrcamento(remover=false){
+  if(!orcEdicao||orcSalvando||!exigirOnline())return;
+  const ed=orcEdicao, valor=Number(orcEl('orcamento-valor').value), tipo=orcEl('orcamento-tipo').value;
+  const categorias={};
+  for(const [i,c] of CATEGORIAS.entries()){const v=orcEl('orc-cat-'+i).value;if(v!=='')categorias[c.id]=v===ed.catInicial[c.id]?ed.original?.categorias?.[c.id]:Number(v)/ed.fator;}
+  const novo=remover?null:normalizarOrcamento({categorias,limite:ed.original&&orcEl('orcamento-valor').value===ed.valorInicial?ed.original.limite:valor/ed.fator,tipo,inicio:orcEl('orcamento-inicio').value,fim:orcEl('orcamento-fim').value});
+  if(!remover&&!novo){orcEl('orcamento-erro').textContent=t('budgetInvalid');return;}
+  orcSalvando=true;for(const id of ['orcamento-salvar','orcamento-remover','orcamento-fechar'])orcEl(id).disabled=true;
+  try{
+    const remoto=await runTransaction(db,async tx=>{
+      const ref=getGroupDocRef(ed.id), snap=await tx.get(ref), g=snap.data();
+      if(!snap.exists()||g.deleted||currentUser?.uid!==ed.uid||!membrosReais(g)[ed.uid]||filaOffline.length||gravandoLocal||sincronizandoOffline||moedaBase(g)!==ed.base||moedaReferencia(g)!==ed.ref||fatorMoeda(g)!==ed.fator||assinaturaMonetaria(normalizarOrcamento(g.orcamento))!==assinaturaMonetaria(ed.original))throw new Error('Group changed');
+      tx.update(ref,{orcamento:novo});return {...g,orcamento:novo};
+    });
+    if(currentUser?.uid===ed.uid&&state.grupos[ed.id]){const norm=normalizarEstruturaGrupo(ed.id,remoto);cloudGroupsCache[ed.id]=norm;state.grupos[ed.id]=sobreporFila(norm,filaOffline);salvarEstadoLocal();renderTudo();assinarGrupoAtivo(state.grupoAtivoId);}
+    salvarPreferenciasPlanejamento(ed.id,remover);renderPlanejamentoV332(getGrupoAtivo());
+    orcEl('modal-orcamento').classList.add('hidden');orcEdicao=null;
+  }catch(e){console.warn('Orçamento:',e);orcEl('orcamento-erro').textContent=t('budgetError');}
+  finally{orcSalvando=false;for(const id of ['orcamento-salvar','orcamento-remover','orcamento-fechar'])orcEl(id).disabled=false;}
+}
+function atualizarDatasOrcamento(){
+  for(const id of ['orcamento-inicio','orcamento-fim']){const v=orcEl(id).value;orcEl('label-'+id).textContent=v?formatDateBR(v):t(id==='orcamento-inicio'?'budgetStart':'budgetEnd');orcEl('btn-'+id).classList.toggle('custom-date',!!v&&v!==getTodayISO());}
+}
+function atualizarSomaCategorias(){
+  const soma=CATEGORIAS.reduce((n,c,i)=>n+(Number(orcEl('orc-cat-'+i)?.value)||0),0), geral=Number(orcEl('orcamento-valor').value)||0;
+  orcEl('orcamento-cat-soma').textContent=t('budgetCategorySum')+': '+formatMoney(soma,orcEdicao?.base||moedaBase());
+  orcEl('orcamento-cat-aviso').classList.toggle('hidden',!(geral>0&&soma>geral));
+}
+function initOrcamento(){
+  for(const id of ['orcamento-inicio','orcamento-fim']){orcEl('btn-'+id).onclick=()=>{const inp=orcEl(id);if(typeof inp.showPicker==='function')inp.showPicker();else inp.click();};orcEl(id).onchange=atualizarDatasOrcamento;}
+  orcEl('orcamento-categorias-campos').oninput=atualizarSomaCategorias;
+  orcEl('orcamento-valor').oninput=atualizarSomaCategorias;
+  const fechar=()=>{if(!orcSalvando){orcEl('modal-orcamento').classList.add('hidden');orcEdicao=null;}};
+  const fecharAviso=()=>orcEl('modal-aviso-v33').classList.add('hidden');
+  for(const id of ['btn-orcamento-menu','btn-orcamento-resumo','orcamento-resumo','orcamento-categorias-barras'])orcEl(id).onclick=abrirOrcamento;
+  orcEl('orcamento-fechar').onclick=fechar;orcEl('modal-orcamento').onclick=e=>{if(e.target===orcEl('modal-orcamento'))fechar();};
+  orcEl('orcamento-tipo').onchange=()=>{const custom=orcEl('orcamento-tipo').value==='custom';orcEl('orcamento-datas').classList.toggle('hidden',!custom);for(const id of ['orcamento-inicio','orcamento-fim'])orcEl(id).required=custom;};
+  orcEl('orcamento-form').onsubmit=e=>{e.preventDefault();void salvarOrcamento();};
+  // Confirmação separada; cancelar mantém os campos da configuração.
+  const confirmacao=orcEl('modal-orcamento-desativar');
+  const fecharConfirmacao=()=>{confirmacao.classList.add('hidden');orcEl('orcamento-remover').focus();};
+  orcEl('orcamento-remover').onclick=()=>{if(!orcEdicao||orcSalvando||!exigirOnline())return;confirmacao.classList.remove('hidden');orcEl('orcamento-desativar-cancelar').focus();};
+  for(const id of ['orcamento-desativar-fechar','orcamento-desativar-cancelar'])orcEl(id).onclick=fecharConfirmacao;
+  confirmacao.onclick=e=>{if(e.target===confirmacao)fecharConfirmacao();};
+  orcEl('orcamento-desativar-confirmar').onclick=()=>{if(confirmacao.classList.contains('hidden')||orcSalvando)return;fecharConfirmacao();void salvarOrcamento(true);};
+  for(const id of ['aviso-v33-fechar','aviso-v33-ok'])orcEl(id).onclick=fecharAviso;
+  orcEl('modal-aviso-v33').onclick=e=>{if(e.target===orcEl('modal-aviso-v33'))fecharAviso();};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!orcEl('modal-aviso-v33').classList.contains('hidden'))fecharAviso();else if(!confirmacao.classList.contains('hidden'))fecharConfirmacao();else fechar();}});
+  let dia=getTodayISO();setInterval(()=>{const atual=getTodayISO();if(atual!==dia){dia=atual;if(currentUser){renderOrcamento();renderSeletorGrupos();}}},60000);
+}
+
 // ===== 22. INICIALIZAÇÃO DO APP =====
 state = {grupoAtivoId: DEFAULT_GROUP_ID, grupos:{}};
 dataGastoSelecionada = getTodayISO();
@@ -5850,6 +5978,7 @@ iniciarNavegacao();
 initLanguageSwitcher();
 initMinhaConta();
 initArquivamento();
+initOrcamento();
 initAuthListeners();
 initListeners();
 aplicarIdiomaNaInterface();
@@ -5862,3 +5991,23 @@ document.addEventListener('click',e=>{
   const alvo=e.target.closest('#btn-minha-conta,#btn-multi-invite,#btn-importar-splitwise,#btn-entrar-codigo-home,#btn-restaurar-backup,#btn-imagem-grupo,#btn-logout,#btn-logout-menu,.group-drag-handle');
   if(alvo && !exigirOnline()) {e.preventDefault();e.stopImmediatePropagation();}
 },true);
+
+// ===== 21.2. PREVISÕES LOCAIS (V33.3) =====
+function chavePlanejamento(id){return 'splitrao-plan-v332:'+currentUser?.uid+':'+id;}
+function preferenciasPlanejamento(g){try{return JSON.parse(localStorage.getItem(chavePlanejamento(g?.id)))||{};}catch(_){return {};}}
+function salvarPreferenciasPlanejamento(id,remover){try{if(remover)localStorage.removeItem(chavePlanejamento(id));else localStorage.setItem(chavePlanejamento(id),JSON.stringify({forecast:orcEl('plan-forecast').checked}));}catch(e){console.warn('Preferências locais:',e);}}
+function previsaoV332(g,hoje=getTodayISO()){
+  const r=calcularOrcamento(g,hoje);if(!r?.periodo)return null;
+  const [inicio,fim]=r.periodo, dias=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);
+  const total=dias(inicio,fim)+1, decorridos=Math.max(0,Math.min(total,dias(inicio,hoje)+1)), restantes=total-decorridos;
+  const realizado=(g.gastos||[]).filter(x=>{const d=normalizarDataISOOrdenacao(x.data);return x.tipo!=='pagamento'&&dataOrcamentoValida(d)&&d>=inicio&&d<=fim&&d<=hoje;}).reduce((n,x)=>n+getValorEmBRL(x,g),0);
+  return {restantes,media:decorridos?realizado/decorridos:null,projecao:decorridos?Math.max(r.gasto,realizado/decorridos*total):null,diario:restantes?Math.max(0,r.limite-r.gasto)/restantes:null};
+}
+function renderPlanejamentoV332(g){
+  const el=orcEl('planejamento-v332');if(!el)return;el.replaceChildren();el.classList.add('hidden');
+  const o=normalizarOrcamento(g?.orcamento);if(!o||!currentUser)return;
+  const p=preferenciasPlanejamento(g), f=previsaoV332(g), moeda=moedaBase(g), fmt=n=>formatMoney(n,moeda);
+  const linha=(key,value)=>{const div=document.createElement('div');div.className='plan-linha';const label=document.createElement('span');label.textContent=t(key);const val=document.createElement('strong');val.textContent=value;div.append(label,val);el.append(div);};
+  if(p.forecast){if(f){linha('planDays',String(f.restantes));linha('planAverage',f.media===null?'—':fmt(f.media));linha('planProjection',f.projecao===null?'—':fmt(f.projecao));linha('planDaily',f.diario===null?'—':fmt(f.diario));}else linha('planForecast','— '+t('planNeedsPeriod'));}
+  el.classList.toggle('hidden',!el.childElementCount);
+}

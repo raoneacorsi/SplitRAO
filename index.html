@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>try{const t=localStorage.getItem('splitrao-theme')||'light';document.documentElement.dataset.theme=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}catch(e){}</script>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0284c7">
@@ -65,7 +66,7 @@
                 </button>
                 <button type="button" id="btn-restaurar-backup" class="dropdown-item"><span>📂</span><span data-i18n="restoreBackup">Restaurar backup</span></button>
                 <button type="button" id="btn-logout-menu" class="dropdown-item danger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span data-i18n="logoutBtn">Sair</span></button>
-                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v32.2</div>
+                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v33.3</div>
               </div>
             </div>
         </div>
@@ -148,6 +149,7 @@
                 <div class="dropdown-divider"></div>
                 <button type="button" id="btn-exportar-csv" class="dropdown-item"><span>📊</span><span data-i18n="exportExpenses">Exportar despesas (CSV)</span></button>
                 <button type="button" id="btn-backup-grupo" class="dropdown-item"><span>💾</span><span data-i18n="groupBackup">Backup do grupo</span></button>
+                <button type="button" id="btn-orcamento-menu" class="dropdown-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6"/></svg><span data-i18n="budgetConfigure">Configurar orçamento</span></button>
                 <button type="button" id="btn-arquivar-grupo" class="dropdown-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M10 12h4"/></svg><span id="arquivar-grupo-texto"></span></button>
                 <button type="button" id="btn-excluir-grupo" class="dropdown-item danger">
                   <span>🚪</span>
@@ -191,6 +193,8 @@
             </div>
           </div>
 
+          <div class="orcamento-atalho"><button type="button" id="btn-orcamento-resumo" class="btn-secondary-sm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6a2 2 0 0 0 0 4h6"/></svg><span data-i18n="budgetConfigure">Configurar orçamento</span></button></div>
+          <div id="orcamento-resumo" class="hidden"></div><details id="orcamento-categorias-resumo" class="orcamento-categorias hidden"><summary data-i18n="budgetCategories"></summary><div id="orcamento-categorias-barras"></div></details><div id="planejamento-v332" class="hidden"></div>
           <div id="meu-saldo-box" class="meu-saldo-box hidden"></div>
 
           <div class="divider"></div>
@@ -205,6 +209,7 @@
             <span id="total-grupo-badge" class="total-badge">R$ 0,00</span>
           </div>
 
+          
           <div id="container-historico" style="margin-top: 14px;">
             <div class="filter-bar">
               <div class="filter-bar-left">
@@ -588,7 +593,7 @@
     <div class="auth-gate-card">
       <button type="button" id="btn-instalar-app-gate" class="btn-secondary hidden auth-install-top" data-i18n="installMobile">Instalar Aplicativo</button>
       <img src="icon-512.png" alt="SplitRAO" class="logo-badge brand-icon-img" style="margin: 0 auto 12px; display: flex;">
-      <h1 style="text-align: center; font-size: 1.65rem; color: #0c4a6e;">SplitRAO</h1>
+      <h1 style="text-align: center; font-size: 1.65rem; color: var(--primary);">SplitRAO</h1>
       <p style="text-align: center; font-size: 0.88rem; color: var(--text-muted); margin: 6px 0 20px;" data-i18n="authModalDesc">
         Entre para salvar seus grupos na nuvem e acessá-los automaticamente em qualquer aparelho.
       </p>
@@ -725,7 +730,11 @@
     <div class="modal-body install-steps" id="install-steps"></div>
     <div class="modal-footer"><button type="button" class="btn-secondary" id="install-ok" data-i18n="closeBtn">Fechar</button></div>
   </dialog>
-  <script type="module" src="app.js?v=32.2"></script>
+<div id="modal-orcamento" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="orcamento-titulo"><div class="modal-box"><div class="modal-header"><h2 id="orcamento-titulo" data-i18n="budgetConfigure">Configurar orçamento</h2><button type="button" id="orcamento-fechar" class="btn-close" data-i18n-aria-label="closeBtn">×</button></div><form id="orcamento-form"><div class="modal-body orcamento-form"><label for="orcamento-valor" id="orcamento-label"></label><input id="orcamento-valor" type="number" min="0.01" step="0.01" inputmode="decimal"><label for="orcamento-tipo" data-i18n="budgetPeriod"></label><select id="orcamento-tipo"><option value="total" data-i18n="budgetTotal"></option><option value="week" data-i18n="budgetWeek"></option><option value="month" data-i18n="budgetMonth"></option><option value="custom" data-i18n="budgetCustom"></option></select><div id="orcamento-datas" class="hidden"><div class="plan-date"><label for="orcamento-inicio" data-i18n="budgetStart"></label><div class="orcamento-data"><button type="button" id="btn-orcamento-inicio" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="label-orcamento-inicio"></span></button><input type="date" id="orcamento-inicio" class="hidden-date-input"></div></div><div class="plan-date"><label for="orcamento-fim" data-i18n="budgetEnd"></label><div class="orcamento-data"><button type="button" id="btn-orcamento-fim" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="label-orcamento-fim"></span></button><input type="date" id="orcamento-fim" class="hidden-date-input"></div></div></div><details id="orcamento-categorias-config" class="orcamento-categorias"><summary data-i18n="budgetCategories"></summary><p data-i18n="budgetCategoryHint"></p><div id="orcamento-categorias-campos"></div><p id="orcamento-cat-soma"></p><p id="orcamento-cat-aviso" class="hidden" data-i18n="budgetCategoryWarning"></p></details><details class="orcamento-categorias"><summary data-i18n="planTitle"></summary><p data-i18n="planLocal"></p><label class="plan-check"><input type="checkbox" id="plan-forecast"><span data-i18n="planForecast"></span></label></details><p data-i18n="budgetShared"></p><p id="orcamento-erro" role="alert"></p></div><div class="modal-footer"><button type="button" id="orcamento-remover" class="btn-secondary" data-i18n="budgetDisable"></button><button type="submit" id="orcamento-salvar" class="btn-primary" style="width:auto;margin-top:0" data-i18n="budgetSave"></button></div></form></div></div>
+<!-- Confirmação de desativação do orçamento -->
+<div id="modal-orcamento-desativar" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="orcamento-desativar-titulo" aria-describedby="orcamento-desativar-texto"><div class="modal-box"><div class="modal-header"><h2 id="orcamento-desativar-titulo" data-i18n="budgetConfirmDisable"></h2><button type="button" id="orcamento-desativar-fechar" class="btn-close" data-i18n-aria-label="closeBtn">×</button></div><div class="modal-body"><p id="orcamento-desativar-texto" data-i18n="budgetDisableMessage"></p></div><div class="modal-footer"><button type="button" id="orcamento-desativar-cancelar" class="btn-secondary" data-i18n="cancelBtn"></button><button type="button" id="orcamento-desativar-confirmar" class="btn-primary" style="width:auto;margin-top:0;background:#b91c1c;color:#fff" data-i18n="budgetDisable"></button></div></div></div>
+<div id="modal-aviso-v33" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="aviso-v33-titulo"><div class="modal-box"><div class="modal-header"><h2 class="aviso-v33-heading"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 3 18 18M8.5 16.5a5 5 0 0 1 7 0M12 20h.01M2 8a16 16 0 0 1 4-2M10 4a16 16 0 0 1 12 4M15 10a10 10 0 0 1 4 2"/></svg><span id="aviso-v33-titulo"></span></h2><button type="button" id="aviso-v33-fechar" class="btn-close" data-i18n-aria-label="closeBtn">×</button></div><div class="modal-body"><p id="aviso-v33-texto"></p></div><div class="modal-footer"><button type="button" id="aviso-v33-ok" class="btn-primary" data-i18n="budgetOK">Entendi</button></div></div></div>
+  <script type="module" src="app.js?v=33.3"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
