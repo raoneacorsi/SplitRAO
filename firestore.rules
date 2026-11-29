@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function authOK() { return request.auth != null; }
+  function uid() { return request.auth.uid; }
+  function membro(d,u) { return d.get('members',{}).get(u,false)==true || d.get('members.'+u,false)==true; }
+  function campos() { return ['id','nome','order','image','photo','pessoas','participantesSemApp','meuParticipante','members','vinculos','nomesPadrao','moedaBase','moedaReferencia','fatoresMoeda','gastos','taxasCambio','updatedAt','updatedBy','ownerUid','orcamento','offlineReceipts','deleted']; }
+  function proprio(c) { return request.resource.data.get(c,{}).diff(resource.data.get(c,{})).affectedKeys().hasOnly([uid()]); }
+  function convite(id) { let c=get(/databases/$(database)/documents/convitesGrupo/$(id)).data; return c.expiresAt>request.time.toMillis() && membro(resource.data,c.createdBy); }
+  function entrada(id) { return !membro(resource.data,uid()) && convite(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) && proprio('members') && request.resource.data.members.get(uid(),false)==true; }
+  function edicao() { return membro(resource.data,uid()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos().concat(['members.'+uid()])) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','ownerUid','deleted']) && proprio('members') && proprio('vinculos') && proprio('nomesPadrao') && (request.resource.data.get('members.'+uid(),false)==false || request.resource.data.get('members.'+uid(),false)==resource.data.get('members.'+uid(),false)); }
+  function validade() { return request.resource.data.createdBy==uid() && request.resource.data.expiresAt is int && request.resource.data.expiresAt>request.time.toMillis() && request.resource.data.expiresAt<=request.time.toMillis()+86400000; }
+  // Pix: documentos separados dos grupos, sem listagem e com revogação global.
+  function pixValido(d) {
+   return d.keys().hasAll(['tipo','chave','nome','cidade','versao']) && d.keys().hasOnly(['tipo','chave','nome','cidade','versao']) && d.tipo in ['cpf','cnpj','email','telefone','aleatoria'] && d.chave is string && d.chave.size()>0 && d.chave.size()<=77 && d.nome is string && d.nome.size()>0 && d.nome.size()<=25 && d.cidade is string && d.cidade.size()>0 && d.cidade.size()<=15 && d.versao is string && d.versao.size()==36;
+  }
+  match /pixPrivate/{userId} {
+   allow get,delete: if authOK() && uid()==userId;
+   allow create,update: if authOK() && uid()==userId && pixValido(request.resource.data);
+   allow list: if false;
+  }
+  match /pixGroups/{groupId}/keys/{userId} {
+   allow get: if authOK() && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid()) && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,userId) && exists(/databases/$(database)/documents/pixPrivate/$(userId)) && resource.data==get(/databases/$(database)/documents/pixPrivate/$(userId)).data;
+   allow create,update: if authOK() && uid()==userId && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid()) && pixValido(request.resource.data);
+   allow delete: if authOK() && uid()==userId;
+   allow list: if false;
+  }
+  match /users/{userId} { allow read,write: if authOK() && uid()==userId; }
+  match /groups/{groupId} {
+   allow get: if authOK() && (!exists(/databases/$(database)/documents/groups/$(groupId)) || membro(resource.data,uid()));
+   allow list: if false;
+   allow create: if authOK() && request.resource.data.keys().hasOnly(campos()) && request.resource.data.id==groupId && request.resource.data.members.keys().hasOnly([uid()]) && request.resource.data.members.get(uid(),false)==true && request.resource.data.get('vinculos',{}).keys().hasOnly([uid()]);
+   allow update: if authOK() && (edicao() || entrada(groupId));
+   allow delete: if authOK() && membro(resource.data,uid()) && resource.data.get('members',{}).keys().hasOnly([uid()]) && resource.data.keys().hasOnly(campos().concat(['members.'+uid()]));
+  }
+  match /convitesGrupo/{groupId} {
+   allow get: if authOK() && resource.data.expiresAt>request.time.toMillis();
+   allow list: if false;
+   allow create,update: if authOK() && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid()) && request.resource.data.keys().hasOnly(['createdBy','expiresAt','groupName','inviterName']) && request.resource.data.groupName is string && request.resource.data.groupName==get(/databases/$(database)/documents/groups/$(groupId)).data.nome && request.resource.data.inviterName is string && request.resource.data.inviterName.size()<=120 && validade();
+   allow delete: if authOK() && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid());
+  }
+  match /convitesMultiplos/{conviteId} {
+   allow create: if authOK() && request.resource.data.keys().hasOnly(['createdBy','groupIds','expiresAt']) && request.resource.data.groupIds is list && request.resource.data.groupIds.size()>0 && validade();
+   allow get: if authOK() && resource.data.expiresAt>request.time.toMillis();
+   allow list,update: if false;
+   allow delete: if authOK() && resource.data.createdBy==uid();
+  }
+ }
+}

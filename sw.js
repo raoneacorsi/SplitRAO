@@ -1,12 +1,15 @@
 // 01. Versão e arquivos do cache
-const CACHE_NAME = 'splitrao-v36';
+const CACHE_NAME = 'splitrao-v37';
 const ASSETS = [
   './',
   './index.html',
   './conversor.html',
   './style.css',
-  './app.js?v=36',
+  './app.js?v=37',
   './offline.js',
+  './cambio.js',
+  './pix.js',
+  './pix-qr.js',
   './estatisticas.js',
   './categorias-learning.js',
   './i18n.js',
@@ -42,6 +45,18 @@ self.addEventListener('fetch', (event) => {
   const fotoGoogle = event.request.destination === 'image' && url.protocol === 'https:' && /^(?:[a-z0-9-]+\.)?googleusercontent\.com$/.test(url.hostname);
   if (!fotoGoogle && url.origin !== location.origin && !(url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/10.12.2/'))) return;
 
+  const versionado = url.origin === location.origin && url.pathname.endsWith("/app.js") && url.searchParams.get("v") === "37";
+  const sdk = url.origin === "https://www.gstatic.com" && url.pathname.startsWith("/firebasejs/10.12.2/");
+  if (versionado || sdk) {
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const salvo = await cache.match(event.request);
+      if (salvo) return salvo;
+      const resposta = await fetch(event.request);
+      if (resposta.ok) await cache.put(event.request, resposta.clone()).catch(() => {});
+      return resposta;
+    }));
+    return;
+  }
   event.respondWith(
     fetch(event.request)
       .then((response) => {

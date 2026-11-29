@@ -2307,3 +2307,29 @@ button > .ui-icon:not(:only-child), h2 > .ui-icon:not(:only-child), .exchange-ti
 
 /* V36 — confirmação destrutiva */
 #v26-confirmar.v36-delete-confirm { background: var(--danger); color: #fff; }
+
+/* v36.1 — convite e conversor */
+.invite-preview-361{text-align:center;display:grid;gap:12px;justify-items:center;padding:12px 0}.invite-symbol-361{display:grid;place-items:center;width:64px;height:64px;border:1px solid currentColor;border-radius:50%;opacity:.85}.invite-preview-361 small,.invite-expiry-361{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.82rem;opacity:.8}.fx-field-361{display:grid;gap:5px;margin:10px 0}.fx-field-361 input,.fx-field-361 select{width:100%;min-width:0}.fx-result-361{font-size:1.65rem;font-weight:700;text-align:center;padding:16px 0;overflow-wrap:anywhere}#v26-corpo:has(.fx-field-361){display:grid;gap:8px}#v26-corpo:has(.fx-field-361) a{color:inherit;text-decoration:underline}
+
+/* 36.2 — Pix */
+.btn-pix-v362{display:inline-flex;align-items:center;gap:4px;background:#087f73;color:#fff;border:0;border-radius:8px;padding:7px 10px;font-weight:600;white-space:nowrap;cursor:pointer}.pix-payment{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}.pix-qr{width: min(220px,100%);height:auto;image-rendering:pixelated;background:white;border-radius:6px}.pix-copy{width:100%;white-space:normal}.pix-actions{display:flex;gap:8px;flex-wrap:wrap}.pix-settings{display:flex;flex-direction:column;gap:8px}.pix-payment h2{margin:0}.pix-payment small{line-height:1.4}
+
+.pix-row-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}.pix-row-actions .btn-quitar-rapido{margin-left:0}.acertos-list li:has(.pix-row-actions){flex-wrap:wrap}.acertos-list li:has(.pix-row-actions)>span:first-child{flex:1;min-width:120px;overflow-wrap:anywhere}
+
+/* 36.3 — Configurações: abas e formulário Pix no padrão do app */
+#modal-conta .modal-header{position:sticky;top:0;background:var(--surface);z-index:3}
+.conta-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:sticky;top:55px;background:var(--surface);z-index:2;border-bottom:1px solid var(--border);padding:0 8px}
+.conta-tabs button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--text-muted);font:inherit;font-size:clamp(.65rem,2.6vw,.78rem);cursor:pointer}
+.conta-tabs button[aria-selected=true]{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.conta-panel{display:grid;gap:12px;min-width:0}.conta-panel.hidden{display:none}
+.pix-settings .form-group{display:grid;gap:4px}.pix-settings .form-group label{margin:0}.pix-settings small{color:var(--text-muted);line-height:1.4}.pix-actions .btn-primary{margin:0;width:auto;flex:1}.pix-actions{align-items:center}
+#pix-success-dialog{position:fixed;inset:0;margin:auto;width:min(340px,calc(100% - 32px));border:0;border-radius:16px;padding:24px;background:var(--surface);color:var(--text);box-shadow:0 20px 44px #0004}#pix-success-dialog::backdrop{background:#0f172a88}.pix-success-content{display:grid;justify-items:center;gap:14px;text-align:center}.pix-success-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#16a34a;color:white}.pix-success-icon svg{width:30px;height:30px}.pix-success-content p{color:var(--text-muted)}.pix-success-content h2{font-size:1.1rem}
+
+/* v36.4 — avisos no padrão visual dos modais existentes */
+.aviso-v364{position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 32px));max-height:85vh;overflow:auto;border:1px solid var(--border);border-radius:16px;padding:24px;background:var(--surface);color:var(--text);box-shadow:0 20px 44px #0004}
+.aviso-v364::backdrop{background:#0f172a88;backdrop-filter:blur(2px)}
+.aviso-v364-corpo{display:grid;justify-items:center;gap:14px;text-align:center}
+.aviso-v364-corpo h2{font-size:1.1rem}.aviso-v364-corpo p{color:var(--text-muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.aviso-v364-icone{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--primary-light);color:var(--primary);font-size:26px;font-weight:700}.aviso-v364-icone.sucesso{background:#16a34a;color:#fff}.aviso-v364-icone.perigo{background:var(--tone-bg-fee2e2,#fee2e2);color:var(--danger)}
+.aviso-v364-acoes{display:flex;gap:10px;width:100%}.aviso-v364-acoes button{flex:1;margin:0;min-width:0;white-space:normal}.aviso-v364-acoes .aviso-v364-perigo{background:#dc2626;color:white}
+.modal-header .btn-close{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;flex-shrink:0}.modal-header .btn-close:focus-visible{outline:2px solid var(--primary);outline-offset:2px}

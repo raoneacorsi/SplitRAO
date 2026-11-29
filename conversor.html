@@ -89,6 +89,7 @@
       border-radius: 8px; font-size: 0.85rem; margin-bottom: 14px;
       line-height: 1.4;
     }
+    .aviso-conversor364{width:min(360px,calc(100% - 32px));border:1px solid #bae6fd;border-radius:16px;padding:24px;text-align:center;color:#0f172a;background:white;box-shadow:0 20px 44px #0004}.aviso-conversor364::backdrop{background:#0f172a88}.aviso-conversor364 h2{font-size:1.1rem}
   </style>
 </head>
 <body>
@@ -135,6 +136,13 @@
     hidratarIcones();
     document.getElementById('grupo-nome').value = t('converterDefault');
 
+    function avisoConversor364(mensagem){
+      const d=document.createElement('dialog'); d.className='aviso-conversor364';
+      const h=document.createElement('h2'); h.textContent=t('notice364');
+      const p=document.createElement('p'); p.textContent=mensagem;
+      const b=document.createElement('button'); b.type='button'; b.textContent='OK'; b.onclick=()=>d.close();
+      d.append(h,p,b); document.body.append(d); d.addEventListener('close',()=>d.remove(),{once:true}); d.showModal();
+    }
     const SPLITWISE_IMPORT_KEY = 'raodev_splitwise_pending_import';
 
     function normalizarTexto(texto) {
@@ -179,7 +187,7 @@
 
     function lerCSV(conteudoTexto, nomeArquivo) {
       const linhas = conteudoTexto.split(/\r?\n/).filter(l => l.trim() !== '');
-      if (linhas.length < 2) return alert(t('converterEmpty'));
+      if (linhas.length < 2) return avisoConversor364(t('converterEmpty'));
 
       const cabecalho = quebrarLinhaCSV(linhas[0]);
       const pessoas = cabecalho.slice(5);
@@ -261,12 +269,18 @@
         .replace(/Exportação do Splitwise para /i, '')
         .replace(/Splitwise export for /i, '');
 
-      mapeamentoNomesDiv.innerHTML = pessoas.map(p => `
-        <div class="field">
-          <label>${t('converterOriginal')} <em>${p}</em></label>
-          <input type="text" class="apelido-input" data-orig="${p}" value="${p.split(' ')[0]}" placeholder="${t('converterName')}">
-        </div>
-      `).join('');
+      // Cabeçalhos CSV são dados externos, nunca HTML executável.
+      mapeamentoNomesDiv.replaceChildren();
+      for (const p of pessoas) {
+        const campo = document.createElement('div'); campo.className = 'field';
+        const label = document.createElement('label');
+        const nome = document.createElement('em'); nome.textContent = p;
+        label.append(t('converterOriginal') + ' ', nome);
+        const input = document.createElement('input'); input.type = 'text';
+        input.className = 'apelido-input'; input.dataset.orig = p;
+        input.value = p.split(' ')[0]; input.placeholder = t('converterName');
+        campo.append(label, input); mapeamentoNomesDiv.append(campo);
+      }
 
       const resumoCats = Object.entries(contagemCategorias)
         .map(([cat, qtd]) => `${nomeCategoriaConversor(cat)}: ${qtd}`)

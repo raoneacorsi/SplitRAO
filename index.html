@@ -37,16 +37,17 @@
             <!-- 03. Menu global de configurações -->
             <div class="menu-3dots-wrap" id="menu-3dots-home-wrap">
               <button type="button" id="btn-menu-3dots-home" class="btn-3dots" aria-expanded="false" aria-label="Menu geral" data-i18n-aria-label="homeMenu" title="Opções" data-i18n-title="optionsLabel">
-                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="interface-41"></svg>
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="settings"></svg>
               </button>
 
               <div id="dropdown-3dots-home" class="dropdown-3dots hidden">
-                <button type="button" id="btn-minha-conta" class="dropdown-item"><span><svg class="ui-icon" data-icon="user" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="accountTitle">Minha conta</span></button>
+                <button type="button" id="btn-minha-conta" class="dropdown-item"><span><svg class="ui-icon" data-icon="settings" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="accountTitle">Configurações</span></button>
                 <button type="button" id="btn-multi-invite" class="dropdown-item"><span><svg class="ui-icon" data-icon="multi-invite" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="multiInvite">Convidar para vários grupos</span></button>
                 <button type="button" id="btn-balanco-global-home" class="dropdown-item">
                   <span><svg class="ui-icon" data-icon="globe" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
                   <span data-i18n="globalBalanceBtn">Balanço Global</span>
                 </button>
+                <button type="button" id="btn-fx-361" class="dropdown-item"><svg class="ui-icon" data-icon="currency" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="fxTitle361">Conversor de moedas</span></button>
                 <button type="button" id="btn-arquivados-menu" class="dropdown-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="interface-42" stroke-linecap="round" stroke-linejoin="round"></svg><span id="arquivados-menu-texto"></span></button>
                 <button type="button" id="btn-importar-splitwise" class="dropdown-item">
                   <span><svg class="ui-icon" data-icon="file-up" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
@@ -66,7 +67,7 @@
                 </button>
                 <button type="button" id="btn-restaurar-backup" class="dropdown-item"><span><svg class="ui-icon" data-icon="folder" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="restoreBackup">Restaurar backup</span></button>
                 <button type="button" id="btn-logout-menu" class="dropdown-item danger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="logout" stroke-linecap="round" stroke-linejoin="round"></svg><span data-i18n="logoutBtn">Sair</span></button>
-                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v36</div>
+                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v37</div>
               </div>
             </div>
         </div>
@@ -142,6 +143,7 @@
               <div id="dropdown-3dots" class="dropdown-3dots hidden">
                 <button type="button" id="btn-moeda-grupo" class="dropdown-item"><span><svg class="ui-icon" data-icon="banknote" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="baseCurrency">Moeda padrão</span></button>
                 <button type="button" id="btn-renomear-grupo" class="dropdown-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="edit" stroke-linecap="round" stroke-linejoin="round"></svg><span data-i18n="renameGroupTitle">Editar nome do grupo</span></button>
+                <button type="button" id="menu-revogar-convite" class="dropdown-item"><svg class="ui-icon" data-icon="link" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="inviteRevoke361">Revogar convite</span></button>
                 <button type="button" id="menu-copiar-codigo" class="dropdown-item">
                   <span><svg class="ui-icon" data-icon="copy" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
                   <span id="menu-codigo-label"><span data-i18n="copyCodeMenuLabel">Copiar código</span> (<code id="menu-codigo-valor">---</code>)</span>
@@ -425,6 +427,7 @@
       </div>
       <div class="modal-body convite-body">
         <p data-i18n="inviteModalText">Compartilhe o link para convidar participantes ao grupo.</p>
+        <p class="invite-expiry-361"><svg class="ui-icon" data-icon="clock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg> <span data-i18n="inviteExpiry361">Este convite expira em 24 horas após sua emissão.</span></p>
         <input id="convite-link" type="text" readonly data-i18n-aria-label="inviteCopyLink">
         <button type="button" id="btn-share-convite" class="btn-primary" data-i18n="inviteShareLink">Compartilhar link</button>
         <button type="button" id="btn-copy-convite" class="btn-secondary" data-i18n="inviteCopyLink">Copiar link</button>
@@ -668,10 +671,9 @@
   <!-- 23. Minha conta: interface independente dos grupos -->
   <div id="modal-conta" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="conta-titulo">
     <div class="modal-box" style="max-width:440px">
-      <div class="modal-header"><h2 id="conta-titulo" data-i18n="accountTitle">Minha conta</h2><button type="button" id="conta-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div>
-      <form id="conta-form">
-        <div class="modal-body conta-corpo">
-          <div class="conta-foto-area">
+      <div class="modal-header"><h2 id="conta-titulo" data-i18n="accountTitle">Configurações</h2><button type="button" id="conta-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div>
+      <form id="conta-form" novalidate>
+<div class="conta-tabs" role="tablist"><button type="button" role="tab" id="conta-tab-perfil" aria-controls="conta-panel-perfil" aria-selected="true" data-conta-tab="perfil"><svg class="ui-icon" data-icon="user" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabProfile"></span></button><button type="button" role="tab" id="conta-tab-prefs" aria-controls="conta-panel-prefs" aria-selected="false" data-conta-tab="prefs"><svg class="ui-icon" data-icon="sliders" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPrefs"></span></button><button type="button" role="tab" id="conta-tab-pix" aria-controls="conta-panel-pix" aria-selected="false" data-conta-tab="pix"><svg class="ui-icon" data-icon="wallet" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPix"></span></button><button type="button" role="tab" id="conta-tab-seg" aria-controls="conta-panel-seg" aria-selected="false" data-conta-tab="seg"><svg class="ui-icon" data-icon="shield" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabSecurity"></span></button></div><div class="modal-body conta-corpo"><section role="tabpanel" aria-labelledby="conta-tab-perfil" id="conta-panel-perfil" class="conta-panel">          <div class="conta-foto-area">
             <button type="button" id="conta-foto-btn" class="conta-foto" data-i18n-aria-label="accountPhoto"><img id="conta-foto-img" class="hidden" alt=""><span id="conta-iniciais"></span><span class="conta-camera" aria-hidden="true"><svg class="ui-icon" data-icon="camera" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span></button>
             <input id="conta-foto-input" type="file" accept="image/*" hidden>
             <button type="button" id="conta-remover-foto" class="conta-link" data-i18n="accountRemovePhoto">Remover foto</button>
@@ -679,22 +681,30 @@
           </div>
           <div class="form-group"><label for="conta-nome" data-i18n="accountName">Nome</label><input id="conta-nome" type="text" maxlength="100" required autocomplete="name"></div>
           <div class="form-group"><label for="conta-email" data-i18n="emailLabel">E-mail</label><input id="conta-email" type="email" readonly></div>
-          <div class="form-group"><label for="conta-idioma" data-i18n="languageLabel">Idioma</label><select id="conta-idioma"><option value="pt">Português</option><option value="es">Español</option><option value="en">English</option></select></div>
+</section><section role="tabpanel" aria-labelledby="conta-tab-prefs" id="conta-panel-prefs" class="conta-panel hidden">          <div class="form-group"><label for="conta-idioma" data-i18n="languageLabel">Idioma</label><select id="conta-idioma"><option value="pt">Português</option><option value="es">Español</option><option value="en">English</option></select></div>
           <div class="form-group"><label for="conta-moeda" data-i18n="accountCurrency">Moeda preferencial</label><select id="conta-moeda"></select></div>
           <div class="form-group"><label for="conta-tema" data-i18n="accountTheme">Tema</label><select id="conta-tema"><option value="light" data-i18n="accountLight">Claro</option><option value="dark" data-i18n="accountDark">Escuro</option><option value="auto" data-i18n="accountAuto">Automático</option></select></div>
           <div class="divider"></div>
           <div class="form-group arquivo-prefs"><strong data-i18n="archivePrefs">Preferências de grupos</strong><label class="arquivo-check"><input type="checkbox" id="conta-auto-arquivo"><span data-i18n="archiveAuto">Arquivamento automático</span></label><small data-i18n="archiveAutoHint">Somente grupos totalmente quitados.</small><div id="conta-auto-periodo" class="hidden"><label for="conta-auto-dias" data-i18n="archivePeriod">Período sem movimentação</label><select id="conta-auto-dias"><option value="30" data-i18n="archiveDays30">30</option><option value="60" data-i18n="archiveDays60">60</option><option value="90" data-i18n="archiveDays90">90</option><option value="180" data-i18n="archiveDays180">180</option><option value="365" data-i18n="archiveDays365">365</option></select><small data-i18n="archiveReactivate">Novas movimentações reativam grupos arquivados automaticamente.</small></div></div>
           <div class="form-group arquivo-prefs"><strong data-i18n="learningTitle"></strong><label class="arquivo-check"><input type="checkbox" id="learning-enabled"><span data-i18n="learningEnable"></span></label><small data-i18n="learningHint"></small><div><span data-i18n="learningCount"></span>: <strong id="learning-count">0</strong></div><button type="button" class="conta-link conta-excluir-link" id="learning-clear" data-i18n="learningClear"></button><div id="learning-confirm" class="hidden"><p data-i18n="learningConfirm"></p><button type="button" class="btn-secondary-sm" id="learning-cancel" data-i18n="cancelBtn"></button> <button type="button" class="btn-secondary-sm" id="learning-confirm-btn" data-i18n="learningClear"></button></div></div>
-          <button type="button" class="conta-link conta-acao" id="conta-senha-abrir" data-i18n="accountPassword">Alterar senha</button>
+</section><section role="tabpanel" aria-labelledby="conta-tab-pix" id="conta-panel-pix" class="conta-panel hidden">          <div class="pix-settings"><strong data-i18n="pixTitle">Minha chave Pix</strong>
+          <div class="form-group"><label for="pix-type" data-i18n="pixType"></label><select id="pix-type"><option value="email">E-mail</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="telefone" data-i18n="pixPhone"></option><option value="aleatoria" data-i18n="pixRandom"></option></select></div>
+          <div class="form-group"><label for="pix-key" data-i18n="pixKey"></label><input type="text" id="pix-key" maxlength="77" autocomplete="off"></div>
+          <div class="form-group"><label for="pix-name" data-i18n="pixName"></label><input type="text" id="pix-name" maxlength="25" autocomplete="off"></div>
+          <div class="form-group"><label for="pix-city" data-i18n="pixCity"></label><input type="text" id="pix-city" maxlength="15" autocomplete="address-level2"><small data-i18n="pixCityHint"></small></div>
+          <label class="arquivo-check"><input type="checkbox" id="pix-consent"><span data-i18n="pixConsent"></span></label><small data-i18n="pixHint"></small>
+          <div class="pix-actions"><button type="button" id="pix-save" class="btn-primary" data-i18n="pixSave" disabled></button><button type="button" id="pix-remove" class="btn-secondary-sm" data-i18n="pixRemove" disabled></button></div><small id="pix-status" role="status"></small></div>
+</section><section role="tabpanel" aria-labelledby="conta-tab-seg" id="conta-panel-seg" class="conta-panel hidden">          <button type="button" class="conta-link conta-acao" id="conta-senha-abrir" data-i18n="accountPassword">Alterar senha</button>
           <button type="button" class="conta-link conta-acao" id="conta-reset" data-i18n="forgotPassBtn">Esqueci a senha</button>
-          <p id="conta-status" role="status" class="conta-status"></p>
           <button type="button" class="conta-link conta-acao" id="conta-sair" data-i18n="logoutBtn">Sair</button>
           <button type="button" id="conta-excluir-abrir" class="conta-link conta-excluir-link" data-i18n="accountDelete">Excluir conta</button>
-        </div>
+</section>          <p id="conta-status" role="status" class="conta-status"></p>
+</div>
         <div class="modal-footer"><button type="button" id="conta-cancelar" class="btn-secondary" data-i18n="cancelBtn">Cancelar</button><button type="submit" id="conta-salvar" class="btn-primary" style="width:auto;margin-top:0" data-i18n="accountSave">Salvar alterações</button></div>
       </form>
     </div>
   </div>
+  <dialog id="pix-success-dialog" aria-labelledby="pix-success-title"><div class="pix-success-content"><span class="pix-success-icon"><svg class="ui-icon" data-icon="check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg></span><h2 id="pix-success-title" data-i18n="pixSuccessTitle"></h2><p data-i18n="pixSuccessMessage"></p><button type="button" id="pix-success-ok" class="btn-primary">OK</button></div></dialog>
   <div id="modal-conta-senha" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="conta-senha-titulo">
     <div class="modal-box" style="max-width:440px">
       <div class="modal-header"><h2 id="conta-senha-titulo" data-i18n="accountPassword">Alterar senha</h2><button type="button" id="conta-senha-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div>
@@ -730,7 +740,7 @@
 <!-- Confirmação de desativação do orçamento -->
 <div id="modal-orcamento-desativar" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="orcamento-desativar-titulo" aria-describedby="orcamento-desativar-texto"><div class="modal-box"><div class="modal-header"><h2 id="orcamento-desativar-titulo" data-i18n="budgetConfirmDisable"></h2><button type="button" id="orcamento-desativar-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body"><p id="orcamento-desativar-texto" data-i18n="budgetDisableMessage"></p></div><div class="modal-footer"><button type="button" id="orcamento-desativar-cancelar" class="btn-secondary" data-i18n="cancelBtn"></button><button type="button" id="orcamento-desativar-confirmar" class="btn-primary" style="width:auto;margin-top:0;background:#b91c1c;color:#fff" data-i18n="budgetDisable"></button></div></div></div>
 <div id="modal-aviso-v33" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="aviso-v33-titulo"><div class="modal-box"><div class="modal-header"><h2 class="aviso-v33-heading"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="interface-47" stroke-linecap="round" stroke-linejoin="round"></svg><span id="aviso-v33-titulo"></span></h2><button type="button" id="aviso-v33-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body"><p id="aviso-v33-texto"></p></div><div class="modal-footer"><button type="button" id="aviso-v33-ok" class="btn-primary" data-i18n="budgetOK">Entendi</button></div></div></div>
-  <script type="module" src="app.js?v=36"></script>
+  <script type="module" src="app.js?v=37"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

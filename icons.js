@@ -1,5 +1,10 @@
 // 01. Ícones vetoriais locais — traço uniforme, sem dependências.
 const desenhos = {
+  "settings": '<path d="M12 2h1.5l.7 2.5 2 .9 2.3-1.2 2.1 2.1-1.2 2.3.9 2 2.7.7v3l-2.7.7-.9 2 1.2 2.3-2.1 2.1-2.3-1.2-2 .9-.7 2.5h-3l-.7-2.5-2-.9-2.3 1.2-2.1-2.1 1.2-2.3-.9-2-2.7-.7v-3l2.7-.7.9-2-1.2-2.3 2.1-2.1 2.3 1.2 2-.9.7-2.5z" transform="translate(1 0) scale(.92)"/><circle cx="12" cy="12" r="3"/>',
+  "sliders": '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--surface)"/><circle cx="15" cy="17" r="2" fill="var(--surface)"/>',
+  "shield": '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM9 12l2 2 4-4"/>',
+
+  "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21v-2a8 8 0 0 1 16 0v2\"/>",
   "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-3-12a4 4 0 0 1 0 8\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>",
   "globe": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20\"/>",
