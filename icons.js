@@ -65,7 +65,6 @@ const desenhos = {
 const porTexto = {
   "loginOpenBtn": "user",
   "authModalTitle": "user",
-  "inviteLinkBtn": "link",
   "autoDetectedTag": "sparkles",
   "fetchRateBtn": "refresh",
   "exchangeTitle": "currency",

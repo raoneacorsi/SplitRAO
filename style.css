@@ -2239,3 +2239,24 @@ button > .ui-icon:not(:only-child), h2 > .ui-icon:not(:only-child), .exchange-ti
 .diag-item{border:1px solid var(--border);border-radius:10px;padding:9px;display:grid;gap:4px;overflow-wrap:anywhere}
 .diag-item strong{font-size:1.15rem;font-variant-numeric:tabular-nums}
 .diag-acoes button{white-space:normal;min-width:0}
+
+/* ===== 38. Modo visitante e ações de participantes ===== */
+.participant-actions38 { display:flex; gap:8px; margin:12px 0 8px; }
+.participant-actions38 > button { flex:1; min-width:0; margin:0; padding:10px 6px; border-radius:10px; font-size:.85rem; }
+.participant-actions38 #btn-compartilhar-grupo, .modo-visitante #btn-toggle-sem-app { background:var(--primary); color:#fff; border:1px solid var(--primary); }
+.guest-only38 { display:none; }
+.modo-visitante .guest-only38 { display:block; }
+.guest-call38 { padding:12px 0; font-size:.85rem; text-align:center; }
+.guest-enter38 { width:100%; margin-top:14px; }
+.modo-visitante #btn-compartilhar-grupo,.modo-visitante #offline-status,.modo-visitante #btn-multi-invite,.modo-visitante #btn-entrar-codigo-home,.modo-visitante #btn-entrar-codigo,.modo-visitante #menu-copiar-codigo,.modo-visitante #menu-revogar-convite { display:none!important; }
+
+/* 38.1 — hierarquia de convites e acesso compacto */
+.participant-actions38 #btn-compartilhar-grupo{flex:65;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:var(--primary-hover)}
+.participant-actions38 #btn-toggle-sem-app{flex:35;font-size:.72rem;min-height:44px;color:var(--text-muted);display:flex;align-items:center;justify-content:center;gap:5px}
+.participant-actions38 svg{flex-shrink:0}.participant-actions38 #btn-toggle-sem-app svg{display:none}
+.modo-visitante .participant-actions38 #btn-toggle-sem-app{flex:1;font-size:.95rem;color:white;background:var(--primary-hover)}
+.modo-visitante .participant-actions38 #btn-toggle-sem-app svg{display:block}
+.guest-link381{background:none;border:0;color:var(--primary);font-weight:600;padding:8px;cursor:pointer;font-size:.85rem}
+.modo-visitante .guest-hide381,.modo-visitante #conta-tab-pix,.modo-visitante #conta-tab-seg{display:none!important}
+#auth-gate{align-items:flex-start;padding-top:8px}#auth-gate .auth-gate-frame{margin:0 auto}#auth-gate .auth-gate-card{position:relative;padding-top:24px}#auth-gate #lang-switcher-gate{position:absolute;right:10px;top:8px;margin:0}#auth-gate .auth-install-top{margin-top:30px}
+#guest-name381 input{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}.guest-close381{position:absolute;right:10px;top:8px;background:none;border:0;color:var(--text);font-size:24px;cursor:pointer}

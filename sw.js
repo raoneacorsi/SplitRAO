@@ -1,12 +1,13 @@
 // 01. Versão e arquivos do cache
-const CACHE_NAME = 'splitrao-v37.3';
+const CACHE_NAME = 'splitrao-v38.2.1';
 const ASSETS = [
   './',
   './index.html',
   './conversor.html',
   './style.css',
-  './app.js?v=37.3',
+  './app.js?v=38.2.1',
   './offline.js',
+  './visitante.js',
   './diagnostico.js',
   './cambio.js',
   './pix.js',
@@ -47,7 +48,7 @@ self.addEventListener('fetch', (event) => {
   const fotoGoogle = event.request.destination === 'image' && url.protocol === 'https:' && /^(?:[a-z0-9-]+\.)?googleusercontent\.com$/.test(url.hostname);
   if (!fotoGoogle && url.origin !== location.origin && !(url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/10.12.2/'))) return;
 
-  const versionado = url.origin === location.origin && url.pathname.endsWith("/app.js") && url.searchParams.get("v") === "37.3";
+  const versionado = url.origin === location.origin && url.pathname.endsWith("/app.js") && url.searchParams.get("v") === "38.2.1";
   const sdk = url.origin === "https://www.gstatic.com" && url.pathname.startsWith("/firebasejs/10.12.2/");
   if (versionado || sdk) {
     event.respondWith(caches.open(CACHE_NAME).then(async cache => {

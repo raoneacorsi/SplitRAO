@@ -69,7 +69,7 @@
                 <button type="button" id="btn-logout-menu" class="dropdown-item danger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="logout" stroke-linecap="round" stroke-linejoin="round"></svg><span data-i18n="logoutBtn">Sair</span></button>
                 <button type="button" id="btn-sobre-v371" class="dropdown-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span data-i18n="about371">Sobre o SplitRAO</span></button>
                 <button type="button" id="btn-diagnostico-v373" class="dropdown-item hidden"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span data-i18n="diagTitle">Diagnóstico de desempenho</span></button>
-                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v37.3</div>
+                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v38.2.1</div>
               </div>
             </div>
         </div>
@@ -100,6 +100,7 @@
 
           <div id="lista-grupos" class="groups-list" role="listbox" aria-label="Grupos" data-i18n-aria-label="backToGroupsBtn"></div>
           <section id="arquivados-home" class="hidden"><button type="button" id="arquivados-toggle" aria-expanded="false" aria-controls="arquivados-painel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="interface-42" stroke-linecap="round" stroke-linejoin="round"></svg><span id="arquivados-texto"></span><svg class="arquivados-seta" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="interface-43"></svg></button><div id="arquivados-painel" inert><div><div id="lista-arquivados" class="groups-list"></div></div></div></section>
+          <div class="guest-only38 guest-call38"><p data-i18n="guestHint38"></p><button type="button" id="btn-cadastro38" class="btn-primary" data-i18n="guestSignup38"></button></div>
           <button type="button" id="btn-novo-grupo" class="btn-add-group" data-i18n="newGroupBtn">+ Grupo</button>
         </section>
 
@@ -171,14 +172,12 @@
 
             <div id="lista-pessoas" class="tags-container"></div>
 
-            <div class="invite-primary-row">
-              <button type="button" id="btn-compartilhar-grupo" class="btn-invite-link btn-invite-primary" data-i18n="inviteLinkBtn">🔗 + Adicionar / Enviar Link</button>
+            <div class="participant-actions38">
+              <button type="button" id="btn-compartilhar-grupo" class="btn-invite-primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6m-3-3h6"/><circle cx="9" cy="7" r="4"/></svg><span data-i18n="inviteLinkBtn"></span></button>
+              <button type="button" id="btn-toggle-sem-app" class="btn-secondary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6m-3-3h6"/><circle cx="9" cy="7" r="4"/></svg><span data-i18n="addVirtualPersonBtn"></span></button>
             </div>
 
-            <div class="unlinked-toggle-row">
-              <button type="button" id="btn-toggle-sem-app" class="btn-ghost-discreet" data-i18n="addVirtualPersonBtn">+ Sem app</button>
-            </div>
-
+            <div class="guest-only38 guest-call38"><p data-i18n="guestInviteHint381"></p><button type="button" class="guest-link381" id="btn-cadastro-grupo381" data-i18n="guestSignup38"></button></div>
             <form id="form-pessoa" class="input-group-inline hidden">
               <input type="text" id="nome-pessoa" data-i18n-placeholder="personPlaceholder" placeholder="Nome de quem não usa o app..." autocomplete="off">
               <button type="submit" class="btn-secondary" data-i18n="addPersonConfirmBtn">Adicionar</button>
@@ -436,7 +435,7 @@
         <p id="convite-feedback" role="status" aria-live="polite"></p>
       </div>
       <div class="modal-footer">
-        <button type="button" id="btn-cancelar-convite" class="btn-secondary" data-i18n="cancelBtn">Cancelar</button>
+        <button type="button" id="btn-revogar-convite-modal" class="btn-secondary" style="color:var(--danger)" data-i18n="inviteRevoke361">Revogar convite</button><button type="button" id="btn-cancelar-convite" class="btn-primary" style="width:auto;margin-top:0">OK</button>
       </div>
     </div>
   </div>
@@ -545,6 +544,7 @@
   <!-- 21. Tela de Login -->
   <div id="auth-gate" class="auth-gate-screen hidden">
     <div class="auth-gate-frame">
+    <div class="auth-gate-card">
       <div class="lang-dropdown" id="lang-switcher-gate">
         <button type="button" class="lang-current-btn" aria-expanded="false" aria-haspopup="listbox" title="Idioma" data-i18n-title="languageLabel">
           <span class="lang-current-flag"></span>
@@ -590,7 +590,7 @@
         </div>
       </div>
 
-    <div class="auth-gate-card">
+
       <button type="button" id="btn-instalar-app-gate" class="btn-secondary hidden auth-install-top" data-i18n="installMobile">Instalar Aplicativo</button>
       <img src="icon-512.png" alt="SplitRAO" class="logo-badge brand-icon-img" style="margin: 0 auto 12px; display: flex;">
       <h1 style="text-align: center; font-size: 1.65rem; color: var(--primary);">SplitRAO</h1>
@@ -651,11 +651,13 @@
 
 
       </form>
+      <button type="button" id="btn-visitante38" class="btn-secondary guest-enter38" disabled data-i18n="guestEnter38">Continuar como visitante</button>
     </div>
   </div>
 
   </div> <!-- faixa central de autenticação -->
 
+  <dialog id="guest-name381" class="aviso-v364"><form class="aviso-v364-corpo"><button type="button" class="guest-close381" aria-label="Close">×</button><h2 data-i18n="guestWelcome381"></h2><span class="aviso-v364-icone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6m-3-3h6"/><circle cx="9" cy="7" r="4"/></svg></span><label for="guest-name-input381" data-i18n="guestName381"></label><input id="guest-name-input381" required maxlength="100" autocomplete="name" data-i18n-placeholder="guestNamePlaceholder381"><p data-i18n="guestNameHint381"></p><button type="submit" class="btn-primary" data-i18n="guestStart381"></button></form></dialog>
   <!-- 22. Toast de Desfazer Exclusão -->
   <div id="toast-undo" class="toast-undo hidden" role="status" aria-live="polite">
     <span id="toast-undo-msg"></span>
@@ -675,15 +677,15 @@
     <div class="modal-box" style="max-width:440px">
       <div class="modal-header"><h2 id="conta-titulo" data-i18n="accountTitle">Configurações</h2><button type="button" id="conta-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div>
       <form id="conta-form" novalidate>
-<div class="conta-tabs" role="tablist"><button type="button" role="tab" id="conta-tab-perfil" aria-controls="conta-panel-perfil" aria-selected="true" data-conta-tab="perfil"><svg class="ui-icon" data-icon="user" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabProfile"></span></button><button type="button" role="tab" id="conta-tab-prefs" aria-controls="conta-panel-prefs" aria-selected="false" data-conta-tab="prefs"><svg class="ui-icon" data-icon="sliders" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPrefs"></span></button><button type="button" role="tab" id="conta-tab-pix" aria-controls="conta-panel-pix" aria-selected="false" data-conta-tab="pix"><svg class="ui-icon" data-icon="wallet" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPix"></span></button><button type="button" role="tab" id="conta-tab-seg" aria-controls="conta-panel-seg" aria-selected="false" data-conta-tab="seg"><svg class="ui-icon" data-icon="shield" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabSecurity"></span></button></div><div class="modal-body conta-corpo"><section role="tabpanel" aria-labelledby="conta-tab-perfil" id="conta-panel-perfil" class="conta-panel">          <div class="conta-foto-area">
+<div class="conta-tabs" role="tablist"><button type="button" role="tab" id="conta-tab-perfil" aria-controls="conta-panel-perfil" aria-selected="true" data-conta-tab="perfil"><svg class="ui-icon" data-icon="user" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabProfile"></span></button><button type="button" role="tab" id="conta-tab-prefs" aria-controls="conta-panel-prefs" aria-selected="false" data-conta-tab="prefs"><svg class="ui-icon" data-icon="sliders" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPrefs"></span></button><button type="button" role="tab" id="conta-tab-pix" aria-controls="conta-panel-pix" aria-selected="false" data-conta-tab="pix"><svg class="ui-icon" data-icon="wallet" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPix"></span></button><button type="button" role="tab" id="conta-tab-seg" aria-controls="conta-panel-seg" aria-selected="false" data-conta-tab="seg"><svg class="ui-icon" data-icon="shield" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabSecurity"></span></button></div><div class="modal-body conta-corpo"><section role="tabpanel" aria-labelledby="conta-tab-perfil" id="conta-panel-perfil" class="conta-panel">          <div class="conta-foto-area guest-hide381">
             <button type="button" id="conta-foto-btn" class="conta-foto" data-i18n-aria-label="accountPhoto"><img id="conta-foto-img" class="hidden" alt=""><span id="conta-iniciais"></span><span class="conta-camera" aria-hidden="true"><svg class="ui-icon" data-icon="camera" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span></button>
             <input id="conta-foto-input" type="file" accept="image/*" hidden>
             <button type="button" id="conta-remover-foto" class="conta-link" data-i18n="accountRemovePhoto">Remover foto</button>
             <small id="conta-data"></small>
           </div>
           <div class="form-group"><label for="conta-nome" data-i18n="accountName">Nome</label><input id="conta-nome" type="text" maxlength="100" required autocomplete="name"></div>
-          <div class="form-group"><label for="conta-email" data-i18n="emailLabel">E-mail</label><input id="conta-email" type="email" readonly></div>
-</section><section role="tabpanel" aria-labelledby="conta-tab-prefs" id="conta-panel-prefs" class="conta-panel hidden">          <div class="form-group"><label for="conta-idioma" data-i18n="languageLabel">Idioma</label><select id="conta-idioma"><option value="pt">Português</option><option value="es">Español</option><option value="en">English</option></select></div>
+          <div class="form-group guest-hide381"><label for="conta-email" data-i18n="emailLabel">E-mail</label><input id="conta-email" type="email" readonly></div>
+<div class="guest-only38 guest-call38"><p data-i18n="guestInviteHint381"></p><button type="button" class="guest-link381" id="btn-cadastro-config381" data-i18n="guestSignup38"></button><button type="button" class="guest-link381" id="btn-transferir-config3821" data-i18n="guestTransferExisting3821"></button></div></section><section role="tabpanel" aria-labelledby="conta-tab-prefs" id="conta-panel-prefs" class="conta-panel hidden">          <div class="form-group"><label for="conta-idioma" data-i18n="languageLabel">Idioma</label><select id="conta-idioma"><option value="pt">Português</option><option value="es">Español</option><option value="en">English</option></select></div>
           <div class="form-group"><label for="conta-moeda" data-i18n="accountCurrency">Moeda preferencial</label><select id="conta-moeda"></select></div>
           <div class="form-group"><label for="conta-tema" data-i18n="accountTheme">Tema</label><select id="conta-tema"><option value="light" data-i18n="accountLight">Claro</option><option value="dark" data-i18n="accountDark">Escuro</option><option value="auto" data-i18n="accountAuto">Automático</option></select></div>
           <div class="divider"></div>
@@ -742,7 +744,7 @@
 <!-- Confirmação de desativação do orçamento -->
 <div id="modal-orcamento-desativar" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="orcamento-desativar-titulo" aria-describedby="orcamento-desativar-texto"><div class="modal-box"><div class="modal-header"><h2 id="orcamento-desativar-titulo" data-i18n="budgetConfirmDisable"></h2><button type="button" id="orcamento-desativar-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body"><p id="orcamento-desativar-texto" data-i18n="budgetDisableMessage"></p></div><div class="modal-footer"><button type="button" id="orcamento-desativar-cancelar" class="btn-secondary" data-i18n="cancelBtn"></button><button type="button" id="orcamento-desativar-confirmar" class="btn-primary" style="width:auto;margin-top:0;background:#b91c1c;color:#fff" data-i18n="budgetDisable"></button></div></div></div>
 <div id="modal-aviso-v33" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="aviso-v33-titulo"><div class="modal-box"><div class="modal-header"><h2 class="aviso-v33-heading"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="interface-47" stroke-linecap="round" stroke-linejoin="round"></svg><span id="aviso-v33-titulo"></span></h2><button type="button" id="aviso-v33-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body"><p id="aviso-v33-texto"></p></div><div class="modal-footer"><button type="button" id="aviso-v33-ok" class="btn-primary" data-i18n="budgetOK">Entendi</button></div></div></div>
-  <script type="module" src="app.js?v=37.3"></script>
+  <script type="module" src="app.js?v=38.2.1"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

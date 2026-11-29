@@ -1,3 +1,4 @@
+import { lerVisitante, salvarVisitante, salvarMigracaoVisitante } from "./visitante.js";
 import { diagnostico as diag, instrumentarFirestore } from "./diagnostico.js";
 import { normalizarPix, payloadPix, desenharPix } from "./pix.js";
 import { tabelaCambio, taxaCambioAtual } from "./cambio.js";
@@ -13,7 +14,7 @@ import {
   runTransaction as sdkRunTransaction, FieldPath, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  getAuth,
+  getAuth, getAdditionalUserInfo,
   onAuthStateChanged,
   signInWithPopup,
   GoogleAuthProvider,
@@ -187,6 +188,7 @@ function atualizarStatusOffline() {
   const antigo=document.getElementById("save-status"); if(antigo) antigo.hidden=true;
 }
 async function registrarOperacaoOffline(grupo, antes, depois, restaurar=false) {
+  if (modoVisitante) { grupo.updatedAt=Date.now(); gravandoLocal=true; try { await salvarVisitante(state,currentUserName,contaPrefs); } finally {gravandoLocal=false;} void verificarArquivosAutomaticos(grupo.id); return; }
   if (!currentUser || !cachePronto) throw new Error('Local cache unavailable');
   const uid=currentUser.uid;
   gravandoLocal=true;
@@ -248,11 +250,14 @@ async function sincronizarOffline() {
   finally { fimSync(); sincronizandoOffline=false; atualizarStatusOffline(); if(processouOperacao && currentUser?.uid===uid && state.grupos[state.grupoAtivoId]) assinarGrupoAtivo(state.grupoAtivoId); }
 }
 function exigirOnline() {
+  if (modoVisitante) return !gravandoLocal;
   if (!navigator.onLine || filaOffline.length || sincronizandoOffline || gravandoLocal) { mostrarAvisoV33('connectionTitle','offlineOnlineRequired'); return false; }
   return true;
 }
 
 
+let modoVisitante = false;
+let visitantePronto = false;
 let state = {
   grupoAtivoId: DEFAULT_GROUP_ID,
   grupos: {}
@@ -422,6 +427,7 @@ async function aoClicarNovoGastoNaHome() {
 function salvarNomeUsuarioLocal(nome) {
   const limpo = String(nome || '').trim();
   currentUserName = limpo;
+  if (modoVisitante) return;
   if (limpo) {
     localStorage.setItem(USER_NAME_STORAGE_KEY, limpo);
   } else {
@@ -455,7 +461,7 @@ function getMeParticipantName(grupo) {
 function setMeParticipantName(grupo, pessoaNome) {
   if (!grupo || !pessoaNome) return;
   grupo.meuParticipante = pessoaNome;
-  if (grupo.id) {
+  if (grupo.id && !modoVisitante) {
     meByGroupCache[grupo.id] = pessoaNome;
     try {
       localStorage.setItem(ME_BY_GROUP_STORAGE_KEY, JSON.stringify(meByGroupCache));
@@ -587,6 +593,7 @@ function gerarCodigoGrupo() {
 
 // Reserva o documento atomicamente; nunca substitui um grupo existente.
 async function reservarNovoGrupo(grupo, uid = currentUser?.uid, participanteEscolhido = null) {
+  if (modoVisitante) return {...grupo,id:crypto.randomUUID(),members:{},vinculos:{},nomesPadrao:{},participantesSemApp:grupo.pessoas.filter(p=>p!==grupo.meuParticipante)};
   for (let tentativa = 0; tentativa < 20; tentativa++) {
     const id = gerarCodigoGrupo();
     if (state.grupos[id]) continue;
@@ -736,7 +743,7 @@ function normalizarEstruturaGrupo(id, raw) {
 
   let meuParticipante = typeof g.meuParticipante === 'string'
     ? (pessoas.includes(g.meuParticipante) ? g.meuParticipante : null)
-    : (meByGroupCache[id] ? (pessoas.includes(meByGroupCache[id]) ? meByGroupCache[id] : null) : null);
+    : (!modoVisitante && meByGroupCache[id] ? (pessoas.includes(meByGroupCache[id]) ? meByGroupCache[id] : null) : null);
 
   if (!meuParticipante && currentUserName && pessoas.length > 0) {
     const alvo = normalizarTexto(currentUserName);
@@ -847,6 +854,7 @@ function normalizarEstruturaGrupo(id, raw) {
 }
 
 function salvarEstadoLocal() {
+  if (modoVisitante) { salvarVisitante(state,currentUserName,contaPrefs).catch(e=>{console.error(e);avisoV364(t("offlineLocalError"));}); return; }
   if(currentUser && cachePronto) salvarCache(currentUser.uid,state).catch(e=>{console.error(e); erroOffline=true; atualizarStatusOffline();});
 }
 
@@ -870,6 +878,11 @@ async function garantirPerfilUsuarioNaNuvem(user) {
   }
 
   if (!snap.exists()) {
+    const visitante = await lerVisitante().catch(()=>null);
+    if(Object.keys(visitante?.estado?.grupos||{}).length){
+      const perfil={email:user.email||'',displayName:nomeEfetivo,groupIds:[],activeGroupId:null,updatedAt:Date.now()};
+      await setDoc(userRef,perfil,{merge:true}); return perfil;
+    }
     let inicial = criarGrupoPadrao(DEFAULT_GROUP_ID, 'Grupo Principal');
     if (nomeEfetivo) {
       inicial.pessoas.push(nomeEfetivo);
@@ -984,6 +997,7 @@ async function ingressarGrupo(id, uid, escolha, nomeNovo) {
 }
 
 async function salvarGrupoNaNuvem(grupo) {
+  if (modoVisitante) { if(grupo)grupo.updatedAt=Date.now(); await salvarVisitante(state,currentUserName,contaPrefs); void verificarArquivosAutomaticos(grupo?.id); return; }
   salvarEstadoLocal();
   if (!grupo || !grupo.id) return;
 
@@ -1087,7 +1101,7 @@ function renomearNomeEmGrupo(grupo, nomeAntigo, nomeNovo) {
     grupo.meuParticipante = nomeNovo;
     alterou = true;
   }
-  if (grupo.id && meByGroupCache[grupo.id]) {
+  if (!modoVisitante && grupo.id && meByGroupCache[grupo.id]) {
     if (meByGroupCache[grupo.id] === nomeAntigo || normalizarTexto(meByGroupCache[grupo.id]) === alvoAntigo) {
       meByGroupCache[grupo.id] = nomeNovo;
       try {
@@ -1457,7 +1471,13 @@ function renderAuthUI() {
   const mainApp = document.getElementById('main-app');
   const authGate = document.getElementById('auth-gate');
 
-  if (currentUser) {
+  document.body.classList.toggle("modo-visitante",modoVisitante);
+  if (modoVisitante) {
+    loggedBox?.classList.remove("hidden");
+    if(displayEmail) displayEmail.textContent=currentUserName+" · "+t("guest38");
+    avatar?.classList.add("hidden");
+    mainApp?.classList.remove("hidden"); authGate?.classList.add("hidden");
+  } else if (currentUser) {
     loggedBox?.classList.remove('hidden');
     const rotulo = currentUserName
       ? `${currentUserName} (${currentUser.email || 'Conta'})`
@@ -1504,6 +1524,25 @@ async function aplicarPersistenciaEscolhida() {
   await setPersistence(auth, manter ? browserLocalPersistence : browserSessionPersistence);
 }
 
+// ===== 38.2.1. INTENÇÃO EXPLÍCITA DE MIGRAÇÃO =====
+let intencaoVisitante3821 = null;
+let autenticacaoMigracao3821 = null;
+const chaveIntencao3821 = 'splitrao-guest-transfer-uid';
+function registrarIntencao3821(uid) {
+  if(uid) sessionStorage.setItem(chaveIntencao3821, uid);
+  else sessionStorage.removeItem(chaveIntencao3821);
+}
+async function autenticarComIntencao3821(acao, permitir) {
+  let liberar;
+  autenticacaoMigracao3821 = new Promise(resolve=>{liberar=resolve;});
+  try {
+    const cred=await acao();
+    registrarIntencao3821(permitir(cred) ? cred.user.uid : null);
+    intencaoVisitante3821=null;
+    return cred;
+  } finally { liberar(); autenticacaoMigracao3821=null; }
+}
+
 function initAuthListeners() {
   for (const id of ['auth-password','auth-confirm-password']) document.getElementById(id).addEventListener('input', atualizarRequisitosCadastro);
   document.querySelectorAll('[data-password-toggle]').forEach(btn => {
@@ -1543,7 +1582,7 @@ function initAuthListeners() {
 
     try {
       await aplicarPersistenciaEscolhida();
-      await signInWithPopup(auth, googleProvider);
+      await autenticarComIntencao3821(()=>signInWithPopup(auth, googleProvider), cred=>intencaoVisitante3821==='transferir' || (intencaoVisitante3821==='cadastro' && getAdditionalUserInfo(cred)?.isNewUser));
     } catch (err) {
       mostrarFeedbackAuth(traduzirErroAuth(err), 'err');
     }
@@ -1579,9 +1618,9 @@ function initAuthListeners() {
     try {
       await aplicarPersistenciaEscolhida();
       if (!isRegister) {
-        await signInWithEmailAndPassword(auth, email, senha);
+        await autenticarComIntencao3821(()=>signInWithEmailAndPassword(auth, email, senha), ()=>intencaoVisitante3821==='transferir');
       } else {
-        const cred = await createUserWithEmailAndPassword(auth, email, senha);
+        const cred = await autenticarComIntencao3821(()=>createUserWithEmailAndPassword(auth, email, senha), ()=>intencaoVisitante3821==='cadastro' || intencaoVisitante3821==='transferir');
         if (cred.user) {
           await updateProfile(cred.user, { displayName: nomeCadastro });
           await enviarVerificacao(cred.user);
@@ -1593,6 +1632,7 @@ function initAuthListeners() {
   });
 
   document.getElementById('btn-logout')?.addEventListener('click', async () => {
+    if(modoVisitante){await sairVisitante38();return;}
     if (unsubscribeGroupDoc) {
       unsubscribeGroupDoc();
       unsubscribeGroupDoc = null;
@@ -1608,6 +1648,10 @@ function initAuthListeners() {
 }
 
 async function processarSessaoAuth(user) {
+    if(user && autenticacaoMigracao3821) await autenticacaoMigracao3821;
+    if(user && auth.currentUser?.uid!==user.uid)return;
+    modoVisitante=false; visitantePronto=false;
+    document.getElementById("btn-visitante38").disabled=true;
     fecharDiagnosticoV373?.();
     diag.sessao(null);
     unsubscribeGroupDoc?.(); unsubscribeGroupDoc = null;
@@ -1658,7 +1702,9 @@ async function processarSessaoAuth(user) {
           assinarGrupoAtivo(state.grupoAtivoId);
         }
         if(!navigator.onLine) { if(!cache) mostrarFeedbackAuth(t('offlineFirstSync')); return; }
-        const userData = await garantirPerfilUsuarioNaNuvem(currentUser);
+        let userData = await garantirPerfilUsuarioNaNuvem(currentUser);
+        userData = await oferecerMigracao382(userData, uid);
+        if(currentUser?.uid!==uid) return;
         await carregarGruposDoUsuario(userData);
         servidorConfirmado=true; atualizarStatusOffline();
         contaAplicarPerfil(userData);
@@ -1678,7 +1724,48 @@ async function processarSessaoAuth(user) {
     } else {
       renderAuthUI();
       setSaveStatus('statusOffline');
+      visitantePronto=!user; document.getElementById("btn-visitante38").disabled=!!user;
     }
+}
+
+// ===== 38. MODO VISITANTE — PRIMEIRA ETAPA =====
+async function entrarVisitante38(){
+  if(!visitantePronto || auth.currentUser || currentUser || modoVisitante)return;
+  visitantePronto=false;
+  try {
+    const local=await lerVisitante();
+    if(local?.migracaoUid){await janelaV364(t('migrationPending382'));return;}
+    if(auth.currentUser || currentUser)return;
+    const nome=local?.nomeConfirmado ? local.nome : await solicitarNomeVisitante381(local?.nome||'');
+    if(!nome || auth.currentUser || currentUser)return;
+    intencaoVisitante3821=null; registrarIntencao3821(null);
+    modoVisitante=true; currentUserName=nome;
+    contaPrefs=local?.prefs||{};
+    aprendizadoV34=new Aprendizado(['visitante','v38']); await aprendizadoV34.carregar();
+    contaAplicarPerfil({accountPreferences:contaPrefs},false);
+    state=local?.estado || {grupoAtivoId:DEFAULT_GROUP_ID,grupos:{}};
+    if(!Object.keys(state.grupos).length){const g=criarGrupoPadrao(crypto.randomUUID(),t("guestGroup38"));state.grupoAtivoId=g.id;g.pessoas=[currentUserName];g.meuParticipante=currentUserName;g.updatedAt=Date.now();state.grupos[g.id]=g;}
+    if(!local?.nomeConfirmado && local?.nome && local.nome!==nome){for(const g of Object.values(state.grupos)){if(g.meuParticipante===local.nome&&!g.guestNomePersonalizado381&&!g.pessoas.some(p=>p!==local.nome&&normalizarTexto(p)===normalizarTexto(nome)))renomearNomeEmGrupo(g,local.nome,nome);}}
+    await salvarVisitante(state,currentUserName,contaPrefs);
+    if(!modoVisitante||auth.currentUser)return;
+    renderAuthUI(); abrirTelaListaGrupos(); renderTudo(); void verificarArquivosAutomaticos();
+  } catch(e){console.error(e);modoVisitante=false;renderAuthUI();mostrarFeedbackAuth(t("offlineLocalError"));}
+  finally {visitantePronto=!auth.currentUser;}
+}
+async function sairVisitante38(cadastro=false, transferir=false){
+  if(!modoVisitante||gravandoLocal||contaOcupada||arquivoOcupado||arquivoVerificando||orcSalvando)return;
+  try{await salvarVisitante(state,currentUserName,contaPrefs);}catch(e){avisoV364(t("offlineLocalError"));return;}
+  intencaoVisitante3821=transferir?'transferir':cadastro?'cadastro':null; registrarIntencao3821(null);
+  const nomeCadastro=currentUserName; contaFechar(); modoVisitante=false; aprendizadoV34=null; contaPrefs={}; currentUserName=""; state={grupoAtivoId:DEFAULT_GROUP_ID,grupos:{}}; cancelarEdicao(); fecharModalQuitar(); setMenu3DotsHomeAberto(false); renderAuthUI(); setModoAuth(cadastro?"register":"login"); if(cadastro)document.getElementById("auth-name").value=nomeCadastro;
+}
+document.getElementById("btn-visitante38").onclick=entrarVisitante38;
+for(const id of ['btn-cadastro38','btn-cadastro-grupo381','btn-cadastro-config381'])document.getElementById(id).onclick=()=>sairVisitante38(true);
+document.getElementById('btn-transferir-config3821').onclick=()=>sairVisitante38(false,true);
+// Primeiro acesso: diálogo local, sem autenticação ou dados pessoais adicionais.
+function solicitarNomeVisitante381(anterior){
+ const d=document.getElementById('guest-name381'), f=d.querySelector('form'), i=d.querySelector('input');
+ i.value=anterior===t('guest38')?'':anterior;
+ return new Promise(resolve=>{d.returnValue=''; f.onsubmit=e=>{e.preventDefault();if(i.value.trim())d.close('ok');};d.querySelector('.guest-close381').onclick=()=>d.close();d.onclose=()=>resolve(d.returnValue==='ok'?i.value.trim():null);d.showModal();i.focus();});
 }
 
 // ===== 09. INTERNACIONALIZAÇÃO (I18N) =====
@@ -1810,7 +1897,8 @@ function getGrupoAtivo() {
     if (keys.length > 0) {
       state.grupoAtivoId = keys[0];
     } else {
-      const novo = criarGrupoPadrao();
+      const novo = modoVisitante ? criarGrupoPadrao(crypto.randomUUID(),t("guestGroup38")) : criarGrupoPadrao();
+      if(modoVisitante){novo.pessoas=[currentUserName];novo.meuParticipante=currentUserName;novo.updatedAt=Date.now();}
       state.grupos[novo.id] = novo;
       state.grupoAtivoId = novo.id;
     }
@@ -2326,6 +2414,7 @@ function solicitarAcaoSaidaGrupo(grupo, confirmarExclusao = false, podeExcluir =
 }
 
 async function excluirOuSairDoGrupo() {
+  if(modoVisitante){const g=getGrupoAtivo();if(!await janelaV364(t("guestDelete38"),{confirmar:true,perigo:true,acao:t("deleteEntryAction")}))return;delete state.grupos[g.id];getGrupoAtivo();await salvarVisitante(state,currentUserName,contaPrefs);abrirTelaListaGrupos();return;}
   if(!exigirOnline()) return;
   const grupo = getGrupoAtivo();
   const uid = currentUser?.uid;
@@ -2406,6 +2495,9 @@ async function compartilharConviteGrupo(linkPersonalizado = null) {
   const compartilhar = document.getElementById('btn-share-convite');
   const copiar = document.getElementById('btn-copy-convite');
   const focoAnterior = document.activeElement;
+  const revogar=document.getElementById('btn-revogar-convite-modal');
+  revogar.classList.toggle('hidden',typeof linkPersonalizado==='string');
+  revogar.onclick=()=>{fechar();void revogarConvite382(grupo.id);};
   campo.value = link;
   feedback.textContent = '';
   compartilhar.classList.toggle('hidden', typeof navigator.share !== 'function');
@@ -2418,6 +2510,7 @@ async function compartilharConviteGrupo(linkPersonalizado = null) {
     document.removeEventListener('keydown', teclado);
     copiar.removeEventListener('click', copiarLink);
     compartilhar.removeEventListener('click', enviarLink);
+    revogar.onclick=null;
     focoAnterior?.focus();
   };
   const clicar = e => {
@@ -2513,12 +2606,15 @@ function janelaV364(mensagem, {titulo=t('notice364'), confirmar=false, acao='OK'
 function avisoV364(mensagem){void janelaV364(mensagem);}
 
 // ===== 12. PARTICIPANTES E CONVITES =====
-function modalSelecao(titulo, montar) {
+function modalSelecao(titulo, montar, {somenteOK=false}={}) {
   const modal = document.getElementById('modal-v26'), corpo = document.getElementById('v26-corpo');
   document.getElementById('v26-titulo').textContent = titulo;
   corpo.replaceChildren();
   const confirmar = document.getElementById('v26-confirmar');
   confirmar.onclick = null;
+  const cancelar=document.getElementById('v26-cancelar');
+  cancelar.classList.toggle('hidden',somenteOK);
+  confirmar.parentElement.style.justifyContent=somenteOK?'center':'';
   modal.classList.remove('hidden');
   return new Promise(resolve => {
     const fechar = valor => { modal.classList.add('hidden'); modal.onclick = null; document.removeEventListener('keydown', tecla); resolve(valor); };
@@ -2727,9 +2823,11 @@ async function editarMeuNomeV26(participante = null) {
   const proprio = participante === null;
   const atual = proprio ? getMeParticipantName(grupo) : participante;
   if (!proprio && !participantesSemVinculo(grupo).includes(atual)) return;
+  if (!atual && modoVisitante) return;
   if (!atual) { try { await abrirConvites(new URLSearchParams({grupo:grupo.id})); } catch(e) { console.error(e); avisoV364(t('multiError')); } return; }
   const nome = await modalSelecao(t(proprio ? 'groupMyName' : 'editParticipantName'), (corpo,fechar) => { const input=document.createElement('input'); input.type='text'; input.value=atual; input.style.width='100%'; input.style.marginTop='6px'; const campo=document.createElement('div'); campo.className='form-group'; campo.style.marginBottom='0'; const label=document.createElement('label'); label.textContent=t(proprio ? 'multiName' : 'editParticipantName'); label.append(input); campo.append(label); corpo.append(campo); botaoV26(corpo,t('saveGroupName'),()=>{if(input.value.trim()) fechar({nome:input.value.trim(), padrao:false});}); if (proprio) { const padrao=document.createElement('button'); padrao.type='button'; padrao.className='btn-secondary'; padrao.style.marginTop='10px'; padrao.textContent=t('useAccountName'); padrao.onclick=()=>fechar({nome:getNomeUsuarioEfetivo(),padrao:true}); corpo.append(padrao); } });
   if (!nome) return;
+  if(modoVisitante){if(grupo.pessoas.some(p=>p!==atual&&normalizarTexto(p)===normalizarTexto(nome.nome))){avisoV364(t("personExistsAlert"));return;}renomearNomeEmGrupo(grupo,atual,nome.nome);if(proprio){grupo.meuParticipante=nome.nome;grupo.guestNomePersonalizado381=!nome.padrao;}await salvarVisitante(state,currentUserName,contaPrefs);renderTudo();return;}
   try { const atualizado = proprio ? await renomearMeuNomeV26(grupo.id,nome.nome,nome.padrao) : await renomearParticipanteSemApp(grupo.id,atual,nome.nome); state.grupos[grupo.id] = cloudGroupsCache[grupo.id] = atualizado; salvarEstadoLocal(); renderTudo(); } catch(e) { console.error(e); avisoV364(t('multiError')); }
 }
 
@@ -2796,6 +2894,8 @@ async function removerParticipante(nome) {
 
 function renderListaPessoas() {
   const grupo = getGrupoAtivo();
+  const manual=document.getElementById("btn-toggle-sem-app");
+  if(manual){manual.querySelector("span").textContent=t(modoVisitante?"guestAdd38":"addVirtualPersonBtn");}
   const container = document.getElementById('lista-pessoas');
   if (!container) return;
   container.innerHTML = '';
@@ -4278,7 +4378,7 @@ async function exportarBackupJSON(individual = false) {
     } else grupos = individual ? {[ativo]:getGrupoAtivo()} : state.grupos;
     if (!Object.keys(grupos).length) throw new Error(t('backupInvalid'));
     const payload = montarBackupV30(grupos, grupos[ativo] ? ativo : Object.keys(grupos)[0], individual?'group':'general');
-    payload.localSnapshot = !navigator.onLine || filaOffline.length>0;
+    payload.localSnapshot = modoVisitante || !navigator.onLine || filaOffline.length>0;
     baixarArquivoV30(JSON.stringify(payload,null,2),'application/json',`splitrao-backup-${individual?nomeArquivoV30(grupos[ativo].nome):'geral'}-${getTodayISO()}.json`);
   } catch(e) { avisoV364(t('importError',{detail:e.message})); }
 }
@@ -4733,6 +4833,7 @@ async function persistirGruposImportados(entradas, { novoCodigo = false, restaur
       norm = await reservarNovoGrupo(norm, currentUser?.uid, escolha?.nome);
       gid = norm.id;
     }
+    if(modoVisitante){gid=crypto.randomUUID();norm={...norm,id:gid,members:{},vinculos:{},nomesPadrao:{},participantesSemApp:norm.pessoas.filter(p=>p!==norm.meuParticipante)};}
     state.grupos[gid] = norm;
     cloudGroupsCache[gid] = norm;
 
@@ -4981,6 +5082,7 @@ function initListeners() {
       });
     });
     if(!escolha)return;
+    if(modoVisitante){const vazio=!grupo.gastos.length&&!Object.keys(grupo.fatoresMoeda||{}).length&&!grupo.orcamento;Object.assign(grupo,{moedaBase:escolha.moeda,moedaReferencia:vazio?escolha.moeda:referencia,fatoresMoeda:vazio?{}:{...(grupo.fatoresMoeda||{}),[escolha.moeda]:escolha.fator},taxasCambio:{}});await salvarVisitante(state,currentUserName,contaPrefs);cancelarEdicao();renderTudo();return;}
     try {
       const atualizado=await runTransaction(db,async tx=>{
         const ref=getGroupDocRef(grupo.id), snap=await tx.get(ref), remoto=snap.data();
@@ -5058,9 +5160,7 @@ function initListeners() {
   document.getElementById('btn-entrar-codigo-home')?.addEventListener('click', acionarEntrarCodigo);
 
   document.getElementById('menu-revogar-convite')?.addEventListener('click', async () => {
-    const id=state.grupoAtivoId; setMenu3DotsAberto(false); if(!id||!exigirOnline())return;
-    const ok=await janelaV364(t('revokeQuestion364'),{titulo:t('inviteRevoke361'),confirmar:true,acao:t('inviteRevoke361'),perigo:true});
-    if(ok)try{await deleteDoc(doc(db,'convitesGrupo',id));await janelaV364(t('inviteRevoked361'),{titulo:t('success364'),sucesso:true});}catch(e){console.error(e);avisoV364(t('multiError'));}
+    setMenu3DotsAberto(false); await revogarConvite382(state.grupoAtivoId);
   });
   document.getElementById('menu-copiar-codigo')?.addEventListener('click', async () => {
     const id = state.grupoAtivoId;
@@ -5275,7 +5375,7 @@ function initListeners() {
     }
 
     try { await registrarOperacaoOffline(grupo,antesOffline,novoGasto); } catch(e) { grupo.gastos=aplicarOperacao(grupo.gastos,{antes:novoGasto,depois:antesOffline}); avisoV364(t("offlineLocalError")); return; }
-    if(categoriaManualV34 && aprendizadoV34 && aprendizadoV34.uid===currentUser?.uid) {
+    if(categoriaManualV34 && aprendizadoV34 && (modoVisitante || aprendizadoV34.uid===currentUser?.uid)) {
       try { await aprendizadoV34.aprender(novoGasto.descricao,novoGasto.categoria); } catch(e) { console.warn("Aprendizado local:",e); }
       void sincronizarAprendizadoV34();
     }
@@ -5568,6 +5668,10 @@ function contaFechar() {
   contaEl('conta-foto-input').value = '';
 }
 async function contaAbrir() {
+  if(modoVisitante){
+    setMenu3DotsHomeAberto(false); contaAbaV363('perfil'); contaEl('modal-conta').classList.remove('hidden');
+    contaEl('conta-nome').value=currentUserName; contaEl('conta-idioma').value=currentLang; preencherMoedas(contaEl('conta-moeda')); contaEl('conta-moeda').value=contaPrefs.currency||'BRL'; contaEl('conta-tema').value=contaPrefs.theme||'light'; contaEl('conta-auto-arquivo').checked=contaPrefs.archiveAuto===true; contaEl('conta-auto-dias').value=String(periodoArquivo(contaPrefs)); atualizarCamposArquivo(); atualizarAprendizadoV34(); contaEl('conta-status').textContent=''; contaEl('conta-salvar').disabled=false; return;
+  }
   if (!currentUser || contaOcupada) return;
   setMenu3DotsHomeAberto(false);
   const uid = currentUser.uid, sessao = ++contaSessao;
@@ -5617,7 +5721,7 @@ async function receberAprendizadoV34(data){
 }
 async function sincronizarAprendizadoV34(){
   const a=aprendizadoV34,uid=currentUser?.uid;
-  if(!a||a.uid!==uid||!navigator.onLine||!servidorConfirmado)return;
+  if(modoVisitante||!a||a.uid!==uid||!navigator.onLine||!servidorConfirmado)return;
   try {await a.sincronizar(dados=>runTransaction(db,async tx=>{
     if(currentUser?.uid!==uid)throw new Error('Sessão alterada');
     const ref=getUserProfileRef(uid),snap=await tx.get(ref);
@@ -5703,7 +5807,16 @@ function initMinhaConta() {
     if (file) salvarFotoConta(file);
   };
   contaEl('conta-form').onsubmit = async e => {
-    e.preventDefault(); if (!currentUser || contaOcupada || contaEl('conta-salvar').disabled) return;
+    e.preventDefault();
+    if(modoVisitante){
+      if(contaOcupada||gravandoLocal)return;
+      const nome=contaEl('conta-nome').value.trim();if(!nome)return;
+      const copia=structuredClone(state), anterior=currentUserName;
+      for(const g of Object.values(copia.grupos)){if(g.meuParticipante===anterior && !g.guestNomePersonalizado381){if(g.pessoas.some(p=>p!==anterior&&normalizarTexto(p)===normalizarTexto(nome))){contaEl('conta-status').textContent=t('personExistsAlert');return;}renomearNomeEmGrupo(g,anterior,nome);}}
+      const prefs={...contaPrefs,language:contaEl('conta-idioma').value,currency:contaEl('conta-moeda').value,theme:contaEl('conta-tema').value,archiveAuto:contaEl('conta-auto-arquivo').checked,archiveDays:Number(contaEl('conta-auto-dias').value)};
+      contaOcupada=true;try{await salvarVisitante(copia,nome,prefs);state=copia;currentUserName=nome;contaAplicarPerfil({accountPreferences:prefs},false);renderAuthUI();renderTudo();}catch(e){contaEl('conta-status').textContent=t('offlineLocalError');return;}finally{contaOcupada=false;}contaFechar();void verificarArquivosAutomaticos();return;
+    }
+    if (!currentUser || contaOcupada || contaEl('conta-salvar').disabled) return;
     const nomeAnterior = getNomeUsuarioEfetivo();
     const user = currentUser, nome = contaEl('conta-nome').value.trim(); if(!nome) return;
     const prefs = {language:contaEl('conta-idioma').value,currency:contaEl('conta-moeda').value,theme:contaEl('conta-tema').value,archiveAuto:contaEl("conta-auto-arquivo").checked,archiveDays:Number(contaEl("conta-auto-dias").value)};
@@ -5874,7 +5987,7 @@ function renderArquivados() {
   }
 }
 function confirmarArquivo(id) {
-  if(!currentUser||arquivoOcupado||!exigirOnline()||!state.grupos[id]) return;
+  if((!currentUser&&!modoVisitante)||arquivoOcupado||!exigirOnline()||!state.grupos[id]) return;
   const restaurar=grupoArquivado(id), g=state.grupos[id];
   const modal=arqEl('modal-arquivar');
   arqEl('arquivar-titulo').textContent=t(restaurar?'archiveRestore':'archiveAction');
@@ -5884,7 +5997,9 @@ function confirmarArquivo(id) {
   const b=arqEl('arquivar-confirmar'); b.textContent=t(restaurar?'archiveRestore':'archiveAction');
   b.onclick=async()=>{
     if(arquivoOcupado||!exigirOnline()) return;
-    arquivoOcupado=true; b.disabled=true; const uid=currentUser.uid;
+    arquivoOcupado=true; b.disabled=true;
+    if(modoVisitante){try{const prefs={...contaPrefs,archivedGroups:{...contaPrefs.archivedGroups,[id]:{mode:restaurar?'active':'manual',at:Date.now()}}};await salvarVisitante(state,currentUserName,prefs);contaPrefs=prefs;modal.classList.add('hidden');if(!restaurar&&telaAtiva==='detalhe')abrirTelaListaGrupos();renderSeletorGrupos();}catch(e){avisoV364(t('archiveError'));}finally{arquivoOcupado=false;b.disabled=false;}return;}
+    const uid=currentUser.uid;
     try {
       const prefs=await runTransaction(db,async tx=>{
         const ref=getUserProfileRef(uid), snap=await tx.get(ref); const gs=await tx.get(getGroupDocRef(id));
@@ -5923,6 +6038,8 @@ function decidirArquivo(raw,prefs,id,agora) {
   return {mode:'auto',at:agora,signature:assinatura};
 }
 async function verificarArquivosAutomaticos(apenasId=null) {
+  if(modoVisitante){if(arquivoVerificando||arquivoOcupado||gravandoLocal)return;arquivoVerificando=true;try{const prefs=structuredClone(contaPrefs);prefs.archivedGroups||={};let mudou=false;for(const id of apenasId?[apenasId]:Object.keys(state.grupos)){const g=state.grupos[id];if(!g)continue;const entry=decidirArquivo(g,prefs,id,Date.now());if(entry){prefs.archivedGroups[id]=entry;mudou=true;}}if(mudou){await salvarVisitante(state,currentUserName,prefs);contaPrefs=prefs;renderSeletorGrupos();}}catch(e){console.warn(e);}finally{arquivoVerificando=false;}return;}
+
   if(!currentUser||!navigator.onLine||!cachePronto||filaOffline.length||sincronizandoOffline||gravandoLocal||arquivoOcupado||arquivoVerificando) return;
   if(contaPrefs.archiveAuto!==true&&!Object.values(contaPrefs.archivedGroups||{}).some(e=>e?.mode==='auto')) return;
   const uid=currentUser.uid;
@@ -6016,9 +6133,9 @@ function mostrarAvisoV33(titulo,mensagem){
   orcEl('aviso-v33-titulo').textContent=t(titulo);orcEl('aviso-v33-texto').textContent=t(mensagem);orcEl('modal-aviso-v33').classList.remove('hidden');orcEl('aviso-v33-ok').focus();
 }
 function abrirOrcamento(){
-  setMenu3DotsAberto(false); if(!currentUser||orcSalvando||!exigirOnline())return;
+  setMenu3DotsAberto(false); if((!currentUser&&!modoVisitante)||orcSalvando||!exigirOnline())return;
   const g=getGrupoAtivo(), o=normalizarOrcamento(g.orcamento); if(!state.grupos[g.id])return;
-  orcEdicao={id:g.id,uid:currentUser.uid,base:moedaBase(g),ref:moedaReferencia(g),fator:fatorMoeda(g),original:o};
+  orcEdicao={id:g.id,uid:currentUser?.uid,base:moedaBase(g),ref:moedaReferencia(g),fator:fatorMoeda(g),original:o};
   orcEl('orcamento-label').textContent=t('budgetLimit')+' ('+moedaBase(g)+')';
   orcEl('orcamento-valor').value=o?.limite?(o.limite*fatorMoeda(g)).toFixed(2):'';orcEdicao.valorInicial=orcEl('orcamento-valor').value;
   orcEl('orcamento-tipo').value=o?.tipo||'total';orcEl('orcamento-inicio').value=o?.inicio||getTodayISO();orcEl('orcamento-fim').value=o?.fim||getTodayISO();
@@ -6039,6 +6156,7 @@ async function salvarOrcamento(remover=false){
   if(!remover&&!novo){orcEl('orcamento-erro').textContent=t('budgetInvalid');return;}
   orcSalvando=true;for(const id of ['orcamento-salvar','orcamento-remover','orcamento-fechar'])orcEl(id).disabled=true;
   try{
+    if(modoVisitante){const g=state.grupos[ed.id];if(!g)throw new Error('Group unavailable');const anterior=g.orcamento;g.orcamento=novo;try{await salvarVisitante(state,currentUserName,contaPrefs);}catch(e){g.orcamento=anterior;throw e;}salvarPreferenciasPlanejamento(ed.id,remover);renderTudo();orcEl('modal-orcamento').classList.add('hidden');orcEdicao=null;return;}
     const remoto=await runTransaction(db,async tx=>{
       const ref=getGroupDocRef(ed.id), snap=await tx.get(ref), g=snap.data();
       if(!snap.exists()||g.deleted||currentUser?.uid!==ed.uid||!membrosReais(g)[ed.uid]||filaOffline.length||gravandoLocal||sincronizandoOffline||moedaBase(g)!==ed.base||moedaReferencia(g)!==ed.ref||fatorMoeda(g)!==ed.fator||assinaturaMonetaria(normalizarOrcamento(g.orcamento))!==assinaturaMonetaria(ed.original))throw new Error('Group changed');
@@ -6078,7 +6196,7 @@ function initOrcamento(){
   for(const id of ['aviso-v33-fechar','aviso-v33-ok'])orcEl(id).onclick=fecharAviso;
   orcEl('modal-aviso-v33').onclick=e=>{if(e.target===orcEl('modal-aviso-v33'))fecharAviso();};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!orcEl('modal-aviso-v33').classList.contains('hidden'))fecharAviso();else if(!confirmacao.classList.contains('hidden'))fecharConfirmacao();else fechar();}});
-  let dia=getTodayISO();setInterval(()=>{const atual=getTodayISO();if(atual!==dia){dia=atual;if(currentUser){renderOrcamento();renderSeletorGrupos();}}},60000);
+  let dia=getTodayISO();setInterval(()=>{const atual=getTodayISO();if(atual!==dia){dia=atual;if(currentUser||modoVisitante){renderOrcamento();renderSeletorGrupos();}}},60000);
 }
 
 // ===== 22. INICIALIZAÇÃO DO APP =====
@@ -6102,6 +6220,7 @@ window.addEventListener('offline',()=>{servidorConfirmado=false; atualizarStatus
 document.getElementById('offline-status')?.addEventListener('click',()=>void sincronizarOffline());
 setInterval(()=>{if(filaOffline.length && navigator.onLine) void sincronizarOffline();},15000);
 document.addEventListener('click',e=>{
+  if(modoVisitante && e.target.closest('#btn-multi-invite,#btn-entrar-codigo-home,#btn-entrar-codigo,#menu-copiar-codigo,#menu-revogar-convite,#btn-compartilhar-grupo')){e.preventDefault();e.stopImmediatePropagation();avisoV364(t('guestStage38'));return;}
   const alvo=e.target.closest('#btn-minha-conta,#btn-multi-invite,#btn-importar-splitwise,#btn-entrar-codigo-home,#btn-restaurar-backup,#btn-imagem-grupo,#btn-logout,#btn-logout-menu,.group-drag-handle');
   if(alvo && !exigirOnline()) {e.preventDefault();e.stopImmediatePropagation();}
 },true);
@@ -6119,7 +6238,7 @@ function previsaoV332(g,hoje=getTodayISO()){
 }
 function renderPlanejamentoV332(g){
   const el=orcEl('planejamento-v332');if(!el)return;el.replaceChildren();el.classList.add('hidden');
-  const o=normalizarOrcamento(g?.orcamento);if(!o||!currentUser)return;
+  const o=normalizarOrcamento(g?.orcamento);if(!o||(!currentUser&&!modoVisitante))return;
   const p=preferenciasPlanejamento(g), f=previsaoV332(g), moeda=moedaBase(g), fmt=n=>formatMoney(n,moeda);
   const linha=(key,value)=>{const div=document.createElement('div');div.className='plan-linha';const label=document.createElement('span');label.textContent=t(key);const val=document.createElement('strong');val.textContent=value;div.append(label,val);el.append(div);};
   if(p.forecast){if(f){linha('planDays',String(f.restantes));linha('planAverage',f.media===null?'—':fmt(f.media));linha('planProjection',f.projecao===null?'—':fmt(f.projecao));linha('planDaily',f.diario===null?'—':fmt(f.diario));}else linha('planForecast','— '+t('planNeedsPeriod'));}
@@ -6309,11 +6428,11 @@ function abrirSobreV371(){
  void modalSelecao(t('about371'),(corpo,fechar)=>{
   const topo=document.createElement('div');topo.style.textAlign='center';
   const logo=document.createElement('img');logo.src='icon-512.png';logo.alt='SplitRAO';logo.className='logo-badge brand-icon-img';logo.style.margin='0 auto';
-  const nome=document.createElement('h2');nome.textContent='SplitRAO';const versao=document.createElement('p');versao.textContent='v37.3';topo.append(logo,nome,versao);corpo.append(topo);
+  const nome=document.createElement('h2');nome.textContent='SplitRAO';const versao=document.createElement('p');versao.textContent='v38.2.1';topo.append(logo,nome,versao);corpo.append(topo);
   for(const [chave,textos] of [['aboutApp371',textosApp],['aboutAuthor371',textosAutor]]){const texto=textos[idioma]||textos.pt;if(!texto)continue;const h=document.createElement('h3');h.textContent=t(chave);const p=document.createElement('p');p.textContent=texto;corpo.append(h,p);}
   const link=document.createElement('a');link.className='btn-secondary';link.style.display='block';link.style.textAlign='center';link.href='./pix-qr-LICENSE.txt';link.target='_blank';link.rel='noopener noreferrer';link.textContent=t('licenses371')+' — QR Code';corpo.append(link);
   botaoV26(corpo,'OK',()=>fechar(true));
- });
+ },{somenteOK:true});
 }
 
 // ===== 37.3. DIAGNÓSTICO LOCAL DO DESENVOLVEDOR =====
@@ -6329,4 +6448,78 @@ function abrirDiagnosticoV373(){
   };
   desenhar(); botaoV26(corpo,'OK',()=>fechar(true));
  }).finally(()=>{fecharDiagnosticoV373=undefined;});
+}
+
+// ===== 38.2. REVOGAÇÃO COMPARTILHADA E MIGRAÇÃO DO VISITANTE =====
+async function revogarConvite382(id){
+  if(!id||!currentUser||!exigirOnline())return;
+  const uid=currentUser.uid;
+  const ok=await janelaV364(t('revokeQuestion364'),{titulo:t('inviteRevoke361'),confirmar:true,acao:t('inviteRevoke361'),perigo:true});
+  if(ok&&currentUser?.uid===uid)try{await deleteDoc(doc(db,'convitesGrupo',id));await janelaV364(t('inviteRevoked361'),{titulo:t('success364'),sucesso:true});}catch(e){console.error(e);avisoV364(t('multiError'));}
+}
+// Recibo no perfil privado e criação do grupo na mesma transação: repetição não duplica.
+async function oferecerMigracao382(perfil,uid){
+  const local=await lerVisitante().catch(()=>null);
+  const grupos=Object.entries(local?.estado?.grupos||{});
+  if(!grupos.length||currentUser?.uid!==uid)return perfil;
+  // Login comum não implica autorização; retomada somente na conta de destino.
+  if(local.migracaoUid ? local.migracaoUid!==uid : sessionStorage.getItem(chaveIntencao3821)!==uid)return perfil;
+  registrarIntencao3821(null);
+  const aceitou=await modalSelecao(t('migrationTitle382'),(corpo,fechar)=>{
+    const p=document.createElement('p');p.textContent=t('migrationText382');corpo.append(p);
+    const arquivados=grupos.filter(([id])=>['manual','auto'].includes(local.prefs?.archivedGroups?.[id]?.mode)).length;
+    for(const [chave,n] of [['migrationActive382',grupos.length-arquivados],['migrationArchived382',arquivados]]){const l=document.createElement('p');l.textContent=t(chave)+': '+n;corpo.append(l);}
+    const cancelar=document.getElementById('v26-cancelar');cancelar.textContent=t('migrationLater382');
+    botaoV26(corpo,t('migrationAll382'),()=>fechar(true));
+  });
+  document.getElementById('v26-cancelar').textContent=t('cancelBtn');
+  if(!aceitou||currentUser?.uid!==uid)return perfil;
+  const executar=async()=>{
+    const atual=await lerVisitante();
+    if(JSON.stringify(atual)!==JSON.stringify(local))throw new Error('Guest data changed');
+    await salvarMigracaoVisitante({...local,migracaoUid:uid});
+    const ref=getUserProfileRef(uid);
+    const progresso=document.createElement('dialog');progresso.className='aviso-v364';
+    const corpo=document.createElement('div');corpo.className='aviso-v364-corpo';const texto=document.createElement('p');corpo.append(texto);progresso.append(corpo);document.body.append(progresso);progresso.addEventListener('cancel',e=>e.preventDefault());progresso.showModal();
+    try{
+      let feitos=0;
+      for(const [origem,raw] of grupos){
+        texto.textContent=t('migrationProgress382')+' '+feitos+'/'+grupos.length;
+        if(currentUser?.uid!==uid||auth.currentUser?.uid!==uid)throw new Error('Session changed');
+        // Não inferir vínculo pelo nome de outra conta. Preservar o participante local.
+        const g=normalizarEstruturaGrupo(origem,raw);
+        let nome=raw.meuParticipante;
+        if(!g.pessoas.includes(nome)){nome=local.nome||getNomeUsuarioEfetivo();if(g.pessoas.includes(nome))throw new Error('Ambiguous guest participant');g.pessoas.push(nome);}
+        const chave=origem;
+        let concluido=false;
+        for(let i=0;i<20&&!concluido;i++){
+          const id=gerarCodigoGrupo();
+          try{concluido=await runTransaction(db,async tx=>{
+            if(auth.currentUser?.uid!==uid)throw new Error('Session changed');
+            const snap=await tx.get(ref);if(!snap.exists())throw new Error('Profile missing');const dados=snap.data();
+            if(Object.hasOwn(dados.guestMigration382||{},chave))return true;
+            const destino=getGroupDocRef(id);if((await tx.get(destino)).exists())return false;
+            const novo={...g,id,meuParticipante:nome,members:{[uid]:true},vinculos:{[uid]:nome},nomesPadrao:{[uid]:nome===getNomeUsuarioEfetivo()&&!raw.guestNomePersonalizado381},participantesSemApp:g.pessoas.filter(p=>p!==nome),ownerUid:uid,updatedAt:raw.updatedAt||Date.now(),updatedBy:uid};
+            const prefs={...(dados.accountPreferences||{})};
+            for(const k of ['language','theme','defaultCurrency','autoArchive'])if(prefs[k]===undefined&&local.prefs?.[k]!==undefined)prefs[k]=local.prefs[k];
+            const arq=local.prefs?.archivedGroups?.[origem];if(arq)prefs.archivedGroups={...prefs.archivedGroups,[id]:arq};
+            tx.set(destino,novo);
+            tx.update(ref,{groupIds:arrayUnion(id),guestMigration382:{...(dados.guestMigration382||{}),[chave]:id},accountPreferences:prefs,updatedAt:Date.now(),...(!dados.activeGroupId?{activeGroupId:id}:{})});return true;
+          });}catch(e){if(e.code==='permission-denied'&&i<19)continue;throw e;}
+        }
+        if(!concluido)throw new Error('Group code unavailable');feitos++;
+      }
+      const aprendizado=new Aprendizado(['visitante','v38']);await aprendizado.carregar();
+      await runTransaction(db,async tx=>{const snap=await tx.get(ref);const remoto=snap.data().categoryLearning||{};const itens=aprendizado.dados.itens||[];if(itens.length){const merged=mesclarAprendizado(remoto,{itens,prefTs:-1});tx.update(ref,{categoryLearning:{...merged,ultimo:remoto.ultimo||0}});}});
+      const confirmado=(await getDocFromServer(ref)).data();
+      if(auth.currentUser?.uid!==uid||!grupos.every(([id])=>Object.hasOwn(confirmado.guestMigration382||{},id)))throw new Error('Migration not confirmed');
+      const finalLocal=await lerVisitante();
+      if(JSON.stringify(finalLocal)!==JSON.stringify({...local,migracaoUid:uid}))throw new Error('Guest data changed');
+      await salvarCache(['categorias-v34',['visitante','v38']],{dados:{itens:[]},pendente:false,ultimo:0});
+      await salvarMigracaoVisitante({estado:{grupoAtivoId:DEFAULT_GROUP_ID,grupos:{}},nome:'',prefs:{},nomeConfirmado:false});
+      progresso.close();await janelaV364(t('migrationDone382'),{sucesso:true});return confirmado;
+    }finally{progresso.remove();}
+  };
+  try{return await (navigator.locks?navigator.locks.request('splitrao-guest-migration382',executar):executar());}
+  catch(e){console.error('Migração visitante:',e);await janelaV364(t('migrationError382'));try{return (await getDocFromServer(getUserProfileRef(uid))).data()||perfil;}catch{return perfil;}}
 }

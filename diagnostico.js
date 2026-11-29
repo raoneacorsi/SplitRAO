@@ -10,7 +10,7 @@ function marcador(){const g=geracao, ligado=ativo;return(k,n=1)=>{if(ligado&&g==
 function tempo(k){const g=geracao, inicio=ativo?agora():null;let feito=false;return()=>{if(feito||inicio===null||!ativo||g!==geracao)return;feito=true;const ms=agora()-inicio;const a=tempos[k]||{n:0,total:0};tempos[k]={n:a.n+1,total:a.total+ms,ultimo:ms};};}
 function sessao(uid){limpar();autorizado=uid===UID;ativo=false;try{ativo=autorizado&&localStorage.getItem(PREF)==='1';}catch(_){} }
 function alternar(){if(!autorizado)return;ativo=!ativo;geracao++;try{localStorage.setItem(PREF,ativo?'1':'0');}catch(_){} }
-function resumo(ctx){return {versao:'37.3',ativo,online:ctx.online,pendentes:ctx.pendentes,listeners:listeners.size,contadores:{...contadores},tempos:JSON.parse(JSON.stringify(tempos)),grupos:(ctx.grupos.length?ctx.grupos:ctx.locais).map(g=>{try{return new TextEncoder().encode(JSON.stringify(g)).length;}catch(_){return null;}}),origem:ctx.grupos.length?'cache-normalizado':'estado-local'};}
+function resumo(ctx){return {versao:'38.1',ativo,online:ctx.online,pendentes:ctx.pendentes,listeners:listeners.size,contadores:{...contadores},tempos:JSON.parse(JSON.stringify(tempos)),grupos:(ctx.grupos.length?ctx.grupos:ctx.locais).map(g=>{try{return new TextEncoder().encode(JSON.stringify(g)).length;}catch(_){return null;}}),origem:ctx.grupos.length?'cache-normalizado':'estado-local'};}
 // Não exporta identificadores, nomes, valores financeiros, URLs ou conteúdo dos documentos.
 function painel(corpo,t,contexto){
  if(!autorizado)return;
