@@ -895,103 +895,6 @@ body {
   width: auto;
 }
 
-.totais-panel {
-  background: var(--surface-alt);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px;
-  margin-bottom: 14px;
-}
-
-.totais-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.totais-header h3 {
-  font-size: 0.94rem;
-  font-weight: 700;
-}
-
-.totais-sub {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.totais-resumo-cards {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.total-mini-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-
-.total-mini-card small {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.total-mini-card strong {
-  font-size: 1rem;
-  color: var(--text);
-}
-
-.totais-bloco + .totais-bloco {
-  margin-top: 14px;
-}
-
-.totais-bloco h4 {
-  font-size: 0.82rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--text-muted);
-  margin-bottom: 8px;
-}
-
-.totais-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.total-row-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.83rem;
-  margin-bottom: 4px;
-}
-
-.total-row-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.progress-track {
-  height: 6px;
-  background:var(--tone-bg-e2e8f0, #e2e8f0);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--primary);
-  border-radius: 999px;
-}
-
 .gastos-list {
   list-style: none;
   display: flex;
@@ -1919,9 +1822,6 @@ select:focus {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .totais-resumo-cards {
-    grid-template-columns: 1fr;
-  }
 .fab-novo-gasto {
     bottom: 18px;
     padding: 16px 24px;
@@ -2333,3 +2233,9 @@ button > .ui-icon:not(:only-child), h2 > .ui-icon:not(:only-child), .exchange-ti
 .aviso-v364-icone{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--primary-light);color:var(--primary);font-size:26px;font-weight:700}.aviso-v364-icone.sucesso{background:#16a34a;color:#fff}.aviso-v364-icone.perigo{background:var(--tone-bg-fee2e2,#fee2e2);color:var(--danger)}
 .aviso-v364-acoes{display:flex;gap:10px;width:100%}.aviso-v364-acoes button{flex:1;margin:0;min-width:0;white-space:normal}.aviso-v364-acoes .aviso-v364-perigo{background:#dc2626;color:white}
 .modal-header .btn-close{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;flex-shrink:0}.modal-header .btn-close:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+/* 37.3 — Diagnóstico local, usando as cores e botões do tema existente. */
+.diag-grid,.diag-acoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.diag-item{border:1px solid var(--border);border-radius:10px;padding:9px;display:grid;gap:4px;overflow-wrap:anywhere}
+.diag-item strong{font-size:1.15rem;font-variant-numeric:tabular-nums}
+.diag-acoes button{white-space:normal;min-width:0}

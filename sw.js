@@ -1,15 +1,17 @@
 // 01. Versão e arquivos do cache
-const CACHE_NAME = 'splitrao-v37';
+const CACHE_NAME = 'splitrao-v37.3';
 const ASSETS = [
   './',
   './index.html',
   './conversor.html',
   './style.css',
-  './app.js?v=37',
+  './app.js?v=37.3',
   './offline.js',
+  './diagnostico.js',
   './cambio.js',
   './pix.js',
   './pix-qr.js',
+  './pix-qr-LICENSE.txt',
   './estatisticas.js',
   './categorias-learning.js',
   './i18n.js',
@@ -38,14 +40,14 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 03. Rede prioritária, cache como alternativa offline
+// 03. Cache prioritário para app versionado e SDK fixo; rede prioritária nos demais recursos.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const fotoGoogle = event.request.destination === 'image' && url.protocol === 'https:' && /^(?:[a-z0-9-]+\.)?googleusercontent\.com$/.test(url.hostname);
   if (!fotoGoogle && url.origin !== location.origin && !(url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/10.12.2/'))) return;
 
-  const versionado = url.origin === location.origin && url.pathname.endsWith("/app.js") && url.searchParams.get("v") === "37";
+  const versionado = url.origin === location.origin && url.pathname.endsWith("/app.js") && url.searchParams.get("v") === "37.3";
   const sdk = url.origin === "https://www.gstatic.com" && url.pathname.startsWith("/firebasejs/10.12.2/");
   if (versionado || sdk) {
     event.respondWith(caches.open(CACHE_NAME).then(async cache => {

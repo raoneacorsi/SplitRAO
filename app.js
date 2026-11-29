@@ -1,3 +1,4 @@
+import { diagnostico as diag, instrumentarFirestore } from "./diagnostico.js";
 import { normalizarPix, payloadPix, desenharPix } from "./pix.js";
 import { tabelaCambio, taxaCambioAtual } from "./cambio.js";
 import { icone, textoComIcone, hidratarIcones } from "./icons.js";
@@ -6,10 +7,10 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc,
-  getDoc, getDocFromServer,
-  setDoc, writeBatch, arrayUnion, deleteDoc,
-  onSnapshot,
-  runTransaction, FieldPath, deleteField
+  getDoc as sdkGetDoc, getDocFromServer as sdkGetDocFromServer,
+  setDoc as sdkSetDoc, writeBatch as sdkWriteBatch, arrayUnion, deleteDoc as sdkDeleteDoc,
+  onSnapshot as sdkOnSnapshot,
+  runTransaction as sdkRunTransaction, FieldPath, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth,
@@ -46,6 +47,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = initializeFirestore(app, {localCache: persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const auth = getAuth(app);
+const {getDoc,getDocFromServer,setDoc,writeBatch,deleteDoc,onSnapshot,runTransaction} = instrumentarFirestore({getDoc:sdkGetDoc,getDocFromServer:sdkGetDocFromServer,setDoc:sdkSetDoc,writeBatch:sdkWriteBatch,deleteDoc:sdkDeleteDoc,onSnapshot:sdkOnSnapshot,runTransaction:sdkRunTransaction});
 const googleProvider = new GoogleAuthProvider();
 
 // ===== 02. CONSTANTES E ESTADO =====
@@ -171,11 +173,12 @@ function atualizarStatusOffline() {
     offlineError: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>',
     offlineSyncing: '<path d="M20 7v5h-5M4 17v-5h5M5.5 8a7 7 0 0 1 12-2L20 12M4 12l2.5 6a7 7 0 0 0 12-2"/>'
   };
-  el.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${desenhos[chave] || desenhos.offlineSyncing}</svg>`;
-  // Mostra a quantidade de operações pendentes ao lado do ícone.
+  // Atualiza o desenho somente quando o estado ou o contador muda.
   const pendentes = filaOffline.length;
-  if (pendentes > 0) {
-    el.innerHTML += `<span class="offline-count" aria-hidden="true">${pendentes}</span>`;
+  const assinatura = `${chave}:${pendentes}`;
+  if (el.dataset.desenho !== assinatura) {
+    el.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${desenhos[chave] || desenhos.offlineSyncing}</svg>${pendentes > 0 ? `<span class="offline-count" aria-hidden="true">${pendentes}</span>` : ''}`;
+    el.dataset.desenho = assinatura;
   }
   const rotulo = t(chave) + (pendentes ? ` (${pendentes})` : '');
   el.setAttribute('aria-label', rotulo + '. ' + t('offlineRetry'));
@@ -196,28 +199,44 @@ async function sincronizarOffline() {
   if (!currentUser || !cachePronto || !navigator.onLine || sincronizandoOffline) { atualizarStatusOffline(); return; }
   const uid=currentUser.uid;
   sincronizandoOffline=true; erroOffline=false; atualizarStatusOffline();
+  const fimSync=diag.tempo("sync"); const medirSync=diag.marcador();
   let processouOperacao = false;
   try {
     // Serializa a fila entre abas quando Web Locks estiver disponível.
     const executarFila=async()=>{
-      for (const op of await lerFila(uid)) {
+      const fila = await lerFila(uid);
+      for (let i=0;i<fila.length;) {
         if(currentUser?.uid!==uid || !navigator.onLine) break;
-        processouOperacao = true;
+        const op=fila[i];
+        let lote=[op];
+        while(lote.length<20 && i+lote.length<fila.length && fila[i+lote.length].grupo===op.grupo) lote.push(fila[i+lote.length]);
+        processouOperacao=true;
         const ref=getGroupDocRef(op.grupo);
-        const remoto=await runTransaction(db,async tx=>{
+        const enviar = ops => runTransaction(db,async tx=>{
           const snap=await tx.get(ref), data=snap.data();
           if(!snap.exists() || data.deleted || !membrosReais(data)[uid]) throw new Error('Group unavailable');
-          if(moedaReferencia(data)!==op.moedaReferencia || assinaturaMonetaria(data.vinculos||{})!==assinaturaMonetaria(op.vinculos) || assinaturaMonetaria(data.pessoas||[])!==assinaturaMonetaria(op.pessoas)) throw new Error('Group changed');
-          const recibos=data.offlineReceipts||{};
-          if(recibos[op.id]) return data;
-          const gastos=aplicarOperacao(data.gastos,op);
-          tx.update(ref,{gastos, [`offlineReceipts.${op.id}`]:true, updatedAt:Date.now(),updatedBy:uid});
-          return {...data,gastos};
+          let gastos=data.gastos; const recibos={...data.offlineReceipts}; const patch={};
+          for(const item of ops){
+            if(moedaReferencia(data)!==item.moedaReferencia || assinaturaMonetaria(data.vinculos||{})!==assinaturaMonetaria(item.vinculos) || assinaturaMonetaria(data.pessoas||[])!==assinaturaMonetaria(item.pessoas)) throw new Error('Group changed');
+            if(recibos[item.id]) continue;
+            gastos=aplicarOperacao(gastos,item); recibos[item.id]=true; patch[`offlineReceipts.${item.id}`]=true;
+          }
+          if(Object.keys(patch).length) tx.update(ref,{...patch,gastos,updatedAt:Date.now(),updatedBy:uid});
+          return {...data,gastos,offlineReceipts:recibos};
         });
-        servidorConfirmado=true;
-        await removerOperacao(op.id);
+        let remoto;
+        try { remoto=await enviar(lote); } catch(e) {
+          // Preserva o progresso anterior a uma operação incompatível.
+          if(lote.length===1 || currentUser?.uid!==uid || !navigator.onLine) throw e;
+          lote=[op]; remoto=await enviar(lote);
+        }
+        for(const item of lote) await removerOperacao(item.id);
+        medirSync("ops",lote.length); medirSync("lotes");
+        i+=lote.length;
         if(currentUser?.uid!==uid) break;
+        servidorConfirmado=true;
         filaOffline=await lerFila(uid);
+        diagnosticarGrupoV371(op.grupo,remoto);
         const norm=normalizarEstruturaGrupo(op.grupo,remoto);
         cloudGroupsCache[op.grupo]=norm;
         if(state.grupos[op.grupo]) state.grupos[op.grupo]=sobreporFila(norm,filaOffline);
@@ -225,8 +244,8 @@ async function sincronizarOffline() {
       }
     };
     if(navigator.locks) await navigator.locks.request('splitrao-sync-'+uid,executarFila); else await executarFila();
-  } catch(e) { console.warn('Fila offline preservada:',e); erroOffline=true; }
-  finally { sincronizandoOffline=false; atualizarStatusOffline(); if(processouOperacao && currentUser?.uid===uid && state.grupos[state.grupoAtivoId]) assinarGrupoAtivo(state.grupoAtivoId); }
+  } catch(e) { console.warn('Fila offline preservada:',e); erroOffline=true; medirSync('falhas'); }
+  finally { fimSync(); sincronizandoOffline=false; atualizarStatusOffline(); if(processouOperacao && currentUser?.uid===uid && state.grupos[state.grupoAtivoId]) assinarGrupoAtivo(state.grupoAtivoId); }
 }
 function exigirOnline() {
   if (!navigator.onLine || filaOffline.length || sincronizandoOffline || gravandoLocal) { mostrarAvisoV33('connectionTitle','offlineOnlineRequired'); return false; }
@@ -1176,6 +1195,8 @@ async function migrarVinculoLegado(id, data) {
 }
 
 async function carregarGruposDoUsuario(userData) {
+  const fim = diag.tempo("grupos");
+  try {
   if (!currentUser) return;
   const groupIds = Array.isArray(userData?.groupIds) ? userData.groupIds : [];
 
@@ -1196,22 +1217,26 @@ async function carregarGruposDoUsuario(userData) {
     return;
   }
 
+  const uid = currentUser.uid, sessao = contaSessao;
+  const vigente = () => currentUser?.uid === uid && contaSessao === sessao;
   const novosGrupos = {};
-  for (const gid of groupIds) {
+  const resultados = await mapearLimitadoV371(groupIds, 4, async gid => {
     try {
       const snap = await getDocFromServer(getGroupDocRef(gid));
-      if (snap.exists()) {
+      if (snap.exists() && vigente()) {
+        diagnosticarGrupoV371(gid, snap.data());
         const norm = normalizarEstruturaGrupo(gid, await migrarVinculoLegado(gid, snap.data()));
-        novosGrupos[gid] = sobreporFila(norm,filaOffline);
-        cloudGroupsCache[gid] = norm;
+        return {norm};
       }
     } catch (e) {
       console.warn(`Erro ao carregar grupo ${gid}:`, e);
-      if (e.code !== 'permission-denied' && state.grupos[gid]) {
-        novosGrupos[gid] = normalizarEstruturaGrupo(gid, state.grupos[gid]);
+      if (vigente() && e.code !== 'permission-denied' && state.grupos[gid]) {
+        return {fallback: normalizarEstruturaGrupo(gid, state.grupos[gid])};
       }
     }
-  }
+  });
+  if (!vigente()) return;
+  groupIds.forEach((gid,i)=>{const r=resultados[i]; if(r?.norm){cloudGroupsCache[gid]=r.norm; novosGrupos[gid]=sobreporFila(r.norm,filaOffline);} else if(r?.fallback) novosGrupos[gid]=r.fallback;});
 
   if (Object.keys(novosGrupos).length === 0 && groupIds.length) throw new Error("Groups unavailable");
   if (Object.keys(novosGrupos).length === 0) {
@@ -1237,6 +1262,7 @@ async function carregarGruposDoUsuario(userData) {
   salvarEstadoLocal();
   assinarGrupoAtivo(state.grupoAtivoId);
   renderTudo();
+  } finally { fim(); }
 }
 
 async function processarConviteDaURL() {
@@ -1424,6 +1450,7 @@ async function enviarVerificacao(user) {
 }
 
 function renderAuthUI() {
+  document.getElementById("btn-diagnostico-v373")?.classList.toggle("hidden", !diag.autorizado());
   const loggedBox = document.getElementById('user-logged-box');
   const displayEmail = document.getElementById('user-display-email');
   const avatar = document.getElementById('user-avatar');
@@ -1581,6 +1608,8 @@ function initAuthListeners() {
 }
 
 async function processarSessaoAuth(user) {
+    fecharDiagnosticoV373?.();
+    diag.sessao(null);
     unsubscribeGroupDoc?.(); unsubscribeGroupDoc = null;
     unsubscribeUserDoc?.(); unsubscribeUserDoc = null;
     aprendizadoV34 = null;
@@ -1599,6 +1628,8 @@ async function processarSessaoAuth(user) {
       return;
     }
     currentUser = user || null;
+    diag.sessao(currentUser?.uid);
+    const fimAbertura = diag.tempo('abertura');
     cachePronto=false; servidorConfirmado=false; filaOffline=[]; cloudGroupsCache={};
     state={grupoAtivoId:DEFAULT_GROUP_ID,grupos:{}};
     if (currentUser) {
@@ -1612,6 +1643,7 @@ async function processarSessaoAuth(user) {
         if(currentUser?.uid!==uid) return;
         aprendizadoV34=aprendizado;
         const cache=await lerCache(uid);
+        diag.contar(cache && Object.keys(cache.grupos||{}).length ? "cacheHit" : "cacheMiss");
         filaOffline=await lerFila(uid);
         if(currentUser?.uid!==uid) return;
         cachePronto=true;
@@ -1622,7 +1654,7 @@ async function processarSessaoAuth(user) {
         if(cache && Object.keys(cache.grupos||{}).length) {
           state=cache;
           for(const [id,g] of Object.entries(state.grupos)) state.grupos[id]=sobreporFila(g,filaOffline);
-          renderAuthUI(); renderTudo(); atualizarStatusOffline();
+          renderAuthUI(); renderTudo(); atualizarStatusOffline(); fimAbertura(true);
           assinarGrupoAtivo(state.grupoAtivoId);
         }
         if(!navigator.onLine) { if(!cache) mostrarFeedbackAuth(t('offlineFirstSync')); return; }
@@ -1632,7 +1664,7 @@ async function processarSessaoAuth(user) {
         contaAplicarPerfil(userData);
         await receberAprendizadoV34(userData);
         void sincronizarAprendizadoV34();
-        renderAuthUI(); renderSeletorGrupos();
+        renderAuthUI(); renderSeletorGrupos(); fimAbertura(true);
         void verificarArquivosAutomaticos();
         assinarPerfilUsuario(currentUser.uid);
         void sincronizarOffline();
@@ -4824,6 +4856,8 @@ function renderResumoGlobalUsuario() {
 }
 
 function renderTudo() {
+  const fim = diag.tempo("render");
+  try {
   atualizarStatusOffline();
   const grupo = getGrupoAtivo();
   const adicionouUsuario = garantirUsuarioLogadoNoGrupo(grupo);
@@ -4848,6 +4882,7 @@ function renderTudo() {
 
   if (!document.getElementById("modal-graficos")?.classList.contains("hidden")) renderGraficos();
   } finally { cacheBalancosRender = cacheAnterior; }
+  } finally { fim(); }
 }
 
 // ===== 21. EVENTOS DA INTERFACE =====
@@ -4876,6 +4911,8 @@ function initListeners() {
   });
 
   // Menu global (lista e detalhes dos grupos)
+  document.getElementById('btn-sobre-v371')?.addEventListener('click', abrirSobreV371);
+  document.getElementById('btn-diagnostico-v373')?.addEventListener('click', abrirDiagnosticoV373);
   document.getElementById('btn-logout-menu')?.addEventListener('click', () => {
     setMenu3DotsHomeAberto(false);
     document.getElementById('btn-logout')?.click();
@@ -5243,9 +5280,7 @@ function initListeners() {
       void sincronizarAprendizadoV34();
     }
     cancelarEdicao();
-    if (!editId) {
-      setFormGastoVisivel(false);
-    }
+    setFormGastoVisivel(false);
     renderTudo();
   });
 
@@ -6221,7 +6256,20 @@ async function salvarPixV362(remover){
 }
 // Consulta somente destinatários das dívidas do próprio usuário; deduplicação de consultas simultâneas.
 const pixConsultasV362=new Map();
-function consultarPixV362(grupo,uid){const k=currentUser?.uid+'|'+grupo.id+'|'+uid;if(!pixConsultasV362.has(k)){const p=getDocFromServer(pixGrupoRefV362(grupo.id,uid)).then(s=>s.exists()?s.data():null).catch(()=>null).finally(()=>pixConsultasV362.delete(k));pixConsultasV362.set(k,p);}return pixConsultasV362.get(k);}
+// Cache somente da disponibilidade, nunca da chave Pix.
+const pixDisponibilidadeV371=new Map();
+function consultarPixV362(grupo,uid,verificar=false){
+ const k=contaSessao+'|'+currentUser?.uid+'|'+grupo.id+'|'+uid;
+ if(verificar) return getDocFromServer(pixGrupoRefV362(grupo.id,uid)).then(s=>s.exists()?s.data():null).catch(()=>null);
+ const agora=Date.now();
+ for(const [chave,v] of pixDisponibilidadeV371) if(v.ate<=agora) pixDisponibilidadeV371.delete(chave);
+ if(pixDisponibilidadeV371.has(k)) return Promise.resolve(pixDisponibilidadeV371.get(k).disponivel);
+ if(!pixConsultasV362.has(k)){
+  const p=getDocFromServer(pixGrupoRefV362(grupo.id,uid)).then(s=>{const disponivel=s.exists();pixDisponibilidadeV371.set(k,{disponivel,ate:Date.now()+30000});return disponivel;}).catch(()=>false).finally(()=>pixConsultasV362.delete(k));
+  pixConsultasV362.set(k,p);
+ }
+ return pixConsultasV362.get(k);
+}
 async function oferecerPixV362(grupo,tr,btn){
  const eu=currentUser?.uid;if(!eu||!navigator.onLine||moedaBase(grupo)!=='BRL'||grupo.vinculos?.[eu]!==tr.de)return;
  const destinos=Object.entries(grupo.vinculos||{}).filter(([uid,nome])=>nome===tr.para&&membrosReais(grupo)[uid]);if(destinos.length!==1)return;
@@ -6229,7 +6277,7 @@ async function oferecerPixV362(grupo,tr,btn){
  const dados=await consultarPixV362(grupo,uid);if(!dados||!btn.isConnected||currentUser?.uid!==eu||state.grupoAtivoId!==grupo.id)return;
  const b=document.createElement('button');b.type='button';b.className='btn-pix-v362';b.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8l5-5a3 3 0 0 1 4 0l5 5M3 16l5 5a3 3 0 0 0 4 0l5-5" transform="translate(2 0)"/><path d="M2 12l3-3h3l4 4 4-4h3l3 3-3 3h-3l-4-4-4 4H5z"/></svg> Pix';
  const acoes=document.createElement('span');acoes.className='pix-row-actions';btn.before(acoes);acoes.append(b,btn);b.onclick=async()=>{b.disabled=true;try{
- const atual=await consultarPixV362(grupo,uid);const g=getGrupoAtivo();if(!atual||currentUser?.uid!==eu||g?.id!==grupo.id||moedaBase(g)!=='BRL'||g.vinculos?.[uid]!==tr.para||g.vinculos?.[eu]!==tr.de||!calcularBalancoGrupo(g).transferencias.some(x=>x.de===tr.de&&x.para===tr.para&&Math.round(x.valor*100)===Math.round(tr.valor*100)))throw Error();
+ const atual=await consultarPixV362(grupo,uid,true);const g=getGrupoAtivo();if(!atual||currentUser?.uid!==eu||g?.id!==grupo.id||moedaBase(g)!=='BRL'||g.vinculos?.[uid]!==tr.para||g.vinculos?.[eu]!==tr.de||!calcularBalancoGrupo(g).transferencias.some(x=>x.de===tr.de&&x.para===tr.para&&Math.round(x.valor*100)===Math.round(tr.valor*100)))throw Error();
  const payload=payloadPix(atual,tr.valor);const escolha=await modalSelecao(t('pixPayment'),(corpo,fechar)=>{
  const bloco=document.createElement('div');bloco.className='pix-payment';const nome=document.createElement('strong');nome.textContent=tr.para;const valor=document.createElement('h2');valor.textContent=formatMoney(tr.valor,'BRL');const qr=desenharPix(payload);qr.setAttribute('aria-label','QR Code Pix');bloco.append(nome,valor,qr);
  const status=document.createElement('small');const copiar=(label,texto)=>{const c=document.createElement('button');c.type='button';c.className='btn-secondary pix-copy';c.textContent=t(label);c.onclick=async()=>{try{await navigator.clipboard.writeText(texto);status.textContent=t('pixCopied');}catch(e){status.textContent=t('pixCopyError');}};return c;};
@@ -6237,4 +6285,48 @@ async function oferecerPixV362(grupo,tr,btn){
  document.getElementById('v26-corpo').replaceChildren();
  if(escolha&&currentUser?.uid===eu&&getGrupoAtivo()?.id===grupo.id&&calcularBalancoGrupo(getGrupoAtivo()).transferencias.some(x=>x.de===tr.de&&x.para===tr.para&&Math.round(x.valor*100)===Math.round(tr.valor*100)))abrirModalQuitar(tr.de,tr.para,tr.valor.toFixed(2));
  }catch(e){avisoV364(t('pixUnavailable'));}finally{b.disabled=false;}};
+}
+
+// ===== 37.1. CARREGAMENTO LIMITADO E DIAGNÓSTICO LOCAL =====
+async function mapearLimitadoV371(itens,limite,fn){
+ const resultados=new Array(itens.length);let proximo=0;
+ await Promise.all(Array.from({length:Math.min(limite,itens.length)},async()=>{while(proximo<itens.length){const i=proximo++;resultados[i]=await fn(itens[i]);}}));
+ return resultados;
+}
+function diagnosticarGrupoV371(id,dados){
+ // JSON UTF-8 é apenas uma aproximação, não o tamanho faturado pelo Firestore.
+ try {const bytes=new TextEncoder().encode(JSON.stringify(dados)).length;
+ if(bytes>=700*1024) console.warn('SplitRAO: documento próximo do limite (estimativa JSON)',id,bytes);
+ }catch(e){console.warn('SplitRAO: estimativa indisponível',e);}
+}
+// ===== 37.1. SOBRE O APLICATIVO =====
+function abrirSobreV371(){
+ setMenu3DotsHomeAberto(false);
+ // Preencha futuramente os textos por idioma; se vazios, não aparecem.
+ const textosApp={pt:'',en:'',es:''};
+ const textosAutor={pt:'',en:'',es:''};
+ const idioma=localStorage.getItem(LANG_STORAGE_KEY)||'pt';
+ void modalSelecao(t('about371'),(corpo,fechar)=>{
+  const topo=document.createElement('div');topo.style.textAlign='center';
+  const logo=document.createElement('img');logo.src='icon-512.png';logo.alt='SplitRAO';logo.className='logo-badge brand-icon-img';logo.style.margin='0 auto';
+  const nome=document.createElement('h2');nome.textContent='SplitRAO';const versao=document.createElement('p');versao.textContent='v37.3';topo.append(logo,nome,versao);corpo.append(topo);
+  for(const [chave,textos] of [['aboutApp371',textosApp],['aboutAuthor371',textosAutor]]){const texto=textos[idioma]||textos.pt;if(!texto)continue;const h=document.createElement('h3');h.textContent=t(chave);const p=document.createElement('p');p.textContent=texto;corpo.append(h,p);}
+  const link=document.createElement('a');link.className='btn-secondary';link.style.display='block';link.style.textAlign='center';link.href='./pix-qr-LICENSE.txt';link.target='_blank';link.rel='noopener noreferrer';link.textContent=t('licenses371')+' — QR Code';corpo.append(link);
+  botaoV26(corpo,'OK',()=>fechar(true));
+ });
+}
+
+// ===== 37.3. DIAGNÓSTICO LOCAL DO DESENVOLVEDOR =====
+var fecharDiagnosticoV373;
+function abrirDiagnosticoV373(){
+ if(!diag.autorizado()) return;
+ setMenu3DotsHomeAberto(false);
+ void modalSelecao(t('diagTitle'),(corpo,fechar)=>{
+  fecharDiagnosticoV373=()=>fechar(null);
+  const desenhar=()=>{
+   if(!diag.autorizado()){fechar(null);return;}
+   diag.painel(corpo,t,()=>({pendentes:filaOffline.length,online:navigator.onLine,grupos:Object.values(cloudGroupsCache),locais:Object.values(state.grupos)}));
+  };
+  desenhar(); botaoV26(corpo,'OK',()=>fechar(true));
+ }).finally(()=>{fecharDiagnosticoV373=undefined;});
 }
