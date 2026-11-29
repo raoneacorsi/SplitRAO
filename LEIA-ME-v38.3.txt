@@ -1,0 +1,15 @@
+SplitRAO v38.3 — candidato a testes (não publicar diretamente em produção)
+Base: ZIP oficial v38.2.1. Os botões originais de adicionar participantes foram preservados.
+Arquivos alterados: app.js, index.html, style.css, i18n.js, sw.js, diagnostico.js, firestore.rules.
+Novos: convites.js, firestore.indexes.json, este documento.
+
+Instalação em projeto de teste:
+1. Faça backup das regras e dos arquivos atuais. Mescle os índices novos com os já existentes; não exclua índices antigos.
+2. Valide as regras no emulador Firebase e publique as regras/índices no projeto de teste. Aguarde os índices ficarem ativos.
+3. Publique os arquivos web e confira a atualização do Service Worker v38.3.
+4. Em duas contas com e-mail verificado, habilite as opções em Privacidade (opt-in). Teste pesquisa por nome, local@ e e-mail completo, foto, paginação e cache.
+5. Teste convite, duplicidade, 3/minuto, 10/24h, recusa, revogação, expiração, aceitação e vínculo de participante. O ingresso é confirmado antes da seleção do participante, como no fluxo por link existente. Teste cancelamento e retomada do vínculo.
+6. Teste tentativas de alteração direta via SDK: convite para si, não membro, falsificação de destinatário, aceitação por terceiro, alteração de grupo, rate limit e operações concorrentes. Teste também regras Pix e fluxos antigos.
+7. Teste troca de conta, visitante, offline, idiomas e temas.
+
+Limitações: sem backend confiável, o diretório opt-in pode ser enumerado por usuários verificados, mesmo com páginas de 10. Hashes SHA-256 de e-mail/local-part não são anonimização, podem ser adivinhados, e as regras não comprovam que o hash corresponde ao e-mail autenticado. Para garantir essas propriedades é necessário um endpoint confiável com rate limit de pesquisa e validação do e-mail. Não habilitar publicamente antes de decidir esse ponto. Cache de pesquisa em memória pode manter resultados por até 5 minutos; regras verificam a permissão de convite na gravação. Contas antigas sem e-mail verificado continuam com o fluxo de link, mas não têm acesso ao diretório interno. Convites internos têm prazo de aproximadamente 7 dias (margem de 1 minuto para relógio); links antigos mantêm 24 horas. A cota de 24h usa timestamps de cliente limitados pelas regras a 60 segundos do servidor. Convites expirados não são apagados automaticamente; o mesmo documento pode ser reutilizado. Não há notificações push. O sino usa listener durante a sessão online. Não foi executado em navegador, Firebase Emulator ou produção; somente sintaxe JS e verificações estáticas. Regras e índices não foram compilados/testados.

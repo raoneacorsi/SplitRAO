@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function authOK() { return request.auth != null; }
+  function uid() { return request.auth.uid; }
+  function membro(d,u) { return d.get('members',{}).get(u,false)==true || d.get('members.'+u,false)==true; }
+  function campos() { return ['id','nome','order','image','photo','pessoas','participantesSemApp','meuParticipante','members','vinculos','nomesPadrao','moedaBase','moedaReferencia','fatoresMoeda','gastos','taxasCambio','updatedAt','updatedBy','ownerUid','orcamento','offlineReceipts','deleted']; }
+  function proprio(c) { return request.resource.data.get(c,{}).diff(resource.data.get(c,{})).affectedKeys().hasOnly([uid()]); }
+  function convite(id) { let c=get(/databases/$(database)/documents/convitesGrupo/$(id)).data; return c.expiresAt>request.time.toMillis() && membro(resource.data,c.createdBy); }
+  function entrada(id) { return !membro(resource.data,uid()) && convite(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) && proprio('members') && request.resource.data.members.get(uid(),false)==true; }
+  function edicao() { return membro(resource.data,uid()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos().concat(['members.'+uid()])) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','ownerUid','deleted']) && proprio('members') && proprio('vinculos') && proprio('nomesPadrao') && (request.resource.data.get('members.'+uid(),false)==false || request.resource.data.get('members.'+uid(),false)==resource.data.get('members.'+uid(),false)); }
+  function validade() { return request.resource.data.createdBy==uid() && request.resource.data.expiresAt is int && request.resource.data.expiresAt>request.time.toMillis() && request.resource.data.expiresAt<=request.time.toMillis()+86400000; }
+  // Pix: documentos separados dos grupos, sem listagem e com revogação global.
+  function pixValido(d) {
+   return d.keys().hasAll(['tipo','chave','nome','cidade','versao']) && d.keys().hasOnly(['tipo','chave','nome','cidade','versao']) && d.tipo in ['cpf','cnpj','email','telefone','aleatoria'] && d.chave is string && d.chave.size()>0 && d.chave.size()<=77 && d.nome is string && d.nome.size()>0 && d.nome.size()<=25 && d.cidade is string && d.cidade.size()>0 && d.cidade.size()<=15 && d.versao is string && d.versao.size()==36;
+  }
+  match /pixPrivate/{userId} {
+   allow get,delete: if authOK() && uid()==userId;
+   allow create,update: if authOK() && uid()==userId && pixValido(request.resource.data);
+   allow list: if false;
+  }
+  match /pixGroups/{groupId}/keys/{userId} {
+   allow get: if authOK() && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid()) && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,userId) && exists(/databases/$(database)/documents/pixPrivate/$(userId)) && resource.data==get(/databases/$(database)/documents/pixPrivate/$(userId)).data;
+   allow create,update: if authOK() && uid()==userId && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid()) && pixValido(request.resource.data);
+   allow delete: if authOK() && uid()==userId;
+   allow list: if false;
+  }
+  match /users/{userId} { allow read,write: if authOK() && uid()==userId; }
+  match /groups/{groupId} {
+   allow get: if authOK() && (!exists(/databases/$(database)/documents/groups/$(groupId)) || membro(resource.data,uid()));
+   allow list: if false;
+   allow create: if authOK() && request.resource.data.keys().hasOnly(campos()) && request.resource.data.id==groupId && request.resource.data.members.keys().hasOnly([uid()]) && request.resource.data.members.get(uid(),false)==true && request.resource.data.get('vinculos',{}).keys().hasOnly([uid()]);
+   allow update: if authOK() && (edicao() || entrada(groupId) || entradaInterna(groupId));
+   allow delete: if authOK() && membro(resource.data,uid()) && resource.data.get('members',{}).keys().hasOnly([uid()]) && resource.data.keys().hasOnly(campos().concat(['members.'+uid()]));
+  }
+  match /convitesGrupo/{groupId} {
+   allow get: if authOK() && resource.data.expiresAt>request.time.toMillis();
+   allow list: if false;
+   allow create,update: if authOK() && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid()) && request.resource.data.keys().hasOnly(['createdBy','expiresAt','groupName','inviterName']) && request.resource.data.groupName is string && request.resource.data.groupName==get(/databases/$(database)/documents/groups/$(groupId)).data.nome && request.resource.data.inviterName is string && request.resource.data.inviterName.size()<=120 && validade();
+   allow delete: if authOK() && membro(get(/databases/$(database)/documents/groups/$(groupId)).data,uid());
+  }
+  match /convitesMultiplos/{conviteId} {
+   allow create: if authOK() && request.resource.data.keys().hasOnly(['createdBy','groupIds','expiresAt']) && request.resource.data.groupIds is list && request.resource.data.groupIds.size()>0 && validade();
+   allow get: if authOK() && resource.data.expiresAt>request.time.toMillis();
+   allow list,update: if false;
+   allow delete: if authOK() && resource.data.createdBy==uid();
+  }
+
+  // 38.3 — convites internos independentes dos links existentes.
+  function inviteAccount() { return authOK() && request.auth.token.firebase.sign_in_provider != "anonymous"; }
+  function ipath(id) { return /databases/$(database)/documents/internalInvites/$(id); }
+  function rpath(u) { return /databases/$(database)/documents/inviteRate/$(u); }
+  function gpath(g) { return /databases/$(database)/documents/groups/$(g); }
+  function ppath(u) { return /databases/$(database)/documents/publicProfiles/$(u); }
+  function active(d) { return d.status == 'pending' && d.expiresAt > request.time; }
+  function entradaInterna(g) {
+   let p=ipath(g+'_'+uid()); let a=get(p).data; let b=getAfter(p).data;
+   return inviteAccount() && !membro(resource.data,uid()) && !resource.data.get('deleted',false) && active(a) && a.recipient==uid() && a.groupId==g && membro(resource.data,a.sender) && b.status=='accepted' && b.changedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']) && proprio('members') && request.resource.data.members.get(uid(),false)==true;
+  }
+  function profileOK(d) {
+   return d.keys().hasAll(['name','nameKey','emailKey','localKey','photo','showPhoto','allow']) && d.keys().hasOnly(['name','nameKey','emailKey','localKey','photo','showPhoto','allow']) && d.name is string && d.name.size()<=120 && d.nameKey is string && d.nameKey.size()<=120 && d.emailKey is string && (d.emailKey=='' || d.emailKey.matches('[0-9a-f]{64}')) && d.localKey is string && (d.localKey=='' || d.localKey.matches('[0-9a-f]{64}')) && d.photo is string && d.photo.size()<=120000 && d.showPhoto is bool && d.allow is bool;
+  }
+  match /publicProfiles/{u} {
+   allow get: if inviteAccount() && (uid()==u || resource.data.allow==true);
+   allow list: if inviteAccount() && request.query.limit <= 10 && resource.data.allow==true;
+   allow create,update: if inviteAccount() && uid()==u && profileOK(request.resource.data);
+   allow delete: if authOK() && uid()==u;
+  }
+  function rateOK(d,old) {
+   let n=old.size(); let a=d.times; let i=a.size()-1;
+   return d.keys().hasOnly(['times','last']) && a is list && d.last is string && a.size()==(n<10?n+1:10) && a[i] is timestamp && a[i]<=request.time && a[i]>=request.time-duration.value(60,'s') && (n==0 || a[i]>=old[n-1]) && (n<3 || old[n-3]<=request.time-duration.value(1,'m')) && (n<10 || old[0]<=request.time-duration.value(24,'h')) && (n<10 ? a==old.concat([a[i]]) : a==old[1:10].concat([a[i]])) && getAfter(ipath(d.last)).data.sender==uid() && getAfter(ipath(d.last)).data.createdAt==request.time;
+  }
+  match /inviteRate/{u} {
+   allow get: if inviteAccount() && uid()==u;
+   allow create: if inviteAccount() && uid()==u && rateOK(request.resource.data,[]);
+   allow update: if inviteAccount() && uid()==u && rateOK(request.resource.data,resource.data.times);
+   allow list,delete: if false;
+  }
+  function newInvite(id,d) {
+   let g=get(gpath(d.groupId)).data; let r=getAfter(rpath(uid())).data;
+   return inviteAccount() && d.keys().hasAll(['groupId','groupName','sender','senderName','recipient','status','createdAt','changedAt','expiresAt']) && d.keys().hasOnly(['groupId','groupName','sender','senderName','recipient','status','createdAt','changedAt','expiresAt']) && d.groupId is string && d.recipient is string && id==d.groupId+'_'+d.recipient && d.sender==uid() && d.recipient!=uid() && membro(g,uid()) && !membro(g,d.recipient) && !g.get('deleted',false) && d.groupName==g.nome && d.senderName is string && d.senderName.size()<=120 && get(ppath(d.recipient)).data.allow==true && d.status=='pending' && d.createdAt==request.time && d.changedAt==request.time && d.expiresAt is timestamp && d.expiresAt>request.time && d.expiresAt<=request.time+duration.value(7,'d') && r.last==id && r.times[r.times.size()-1]>=request.time-duration.value(60,'s') && (!exists(rpath(uid())) || r!=get(rpath(uid())).data);
+  }
+  match /internalInvites/{id} {
+   allow get: if inviteAccount() && (!exists(ipath(id)) || resource.data.sender==uid() || resource.data.recipient==uid() || membro(get(gpath(resource.data.groupId)).data,uid()));
+   allow list: if inviteAccount() && (resource.data.sender==uid() || resource.data.recipient==uid());
+   allow create: if newInvite(id,request.resource.data);
+   allow update: if (request.resource.data.status=='pending' && !active(resource.data) && newInvite(id,request.resource.data) && (resource.data.status!='declined' || resource.data.changedAt<=request.time-duration.value(24,'h'))) || (inviteAccount() && active(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','changedAt']) && request.resource.data.changedAt==request.time && ((resource.data.sender==uid() && request.resource.data.status=='revoked') || (resource.data.recipient==uid() && (request.resource.data.status=='declined' || (request.resource.data.status=='accepted' && membro(getAfter(gpath(resource.data.groupId)).data,uid()))))));
+   allow delete: if false;
+  }
+ }
+}

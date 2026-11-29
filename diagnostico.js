@@ -10,7 +10,7 @@ function marcador(){const g=geracao, ligado=ativo;return(k,n=1)=>{if(ligado&&g==
 function tempo(k){const g=geracao, inicio=ativo?agora():null;let feito=false;return()=>{if(feito||inicio===null||!ativo||g!==geracao)return;feito=true;const ms=agora()-inicio;const a=tempos[k]||{n:0,total:0};tempos[k]={n:a.n+1,total:a.total+ms,ultimo:ms};};}
 function sessao(uid){limpar();autorizado=uid===UID;ativo=false;try{ativo=autorizado&&localStorage.getItem(PREF)==='1';}catch(_){} }
 function alternar(){if(!autorizado)return;ativo=!ativo;geracao++;try{localStorage.setItem(PREF,ativo?'1':'0');}catch(_){} }
-function resumo(ctx){return {versao:'38.1',ativo,online:ctx.online,pendentes:ctx.pendentes,listeners:listeners.size,contadores:{...contadores},tempos:JSON.parse(JSON.stringify(tempos)),grupos:(ctx.grupos.length?ctx.grupos:ctx.locais).map(g=>{try{return new TextEncoder().encode(JSON.stringify(g)).length;}catch(_){return null;}}),origem:ctx.grupos.length?'cache-normalizado':'estado-local'};}
+function resumo(ctx){return {versao:'38.3',ativo,online:ctx.online,pendentes:ctx.pendentes,listeners:listeners.size,contadores:{...contadores},tempos:JSON.parse(JSON.stringify(tempos)),grupos:(ctx.grupos.length?ctx.grupos:ctx.locais).map(g=>{try{return new TextEncoder().encode(JSON.stringify(g)).length;}catch(_){return null;}}),origem:ctx.grupos.length?'cache-normalizado':'estado-local'};}
 // Não exporta identificadores, nomes, valores financeiros, URLs ou conteúdo dos documentos.
 function painel(corpo,t,contexto){
  if(!autorizado)return;
@@ -25,6 +25,7 @@ function painel(corpo,t,contexto){
  sec('diagTimes',[['diagOpen',ms('abertura')],['diagGroups',ms('grupos')],['diagRender',ms('render')],['diagSync',ms('sync')]]);
  sec('diagFirebase',[['diagReads',n('reads')],['diagWrites',n('writes')],['diagTransactions',n('transactions')],['diagAttempts',n('attempts')],['diagListeners',r.listeners],['diagSnapshots',n('snapshots')],['diagBatches',n('batches')]]);
  sec('diagOffline',[['diagPending',r.pendentes],['diagOps',n('ops')],['diagLots',n('lotes')],['diagFailures',n('falhas')],['diagCacheHit',n('cacheHit')],['diagCacheMiss',n('cacheMiss')]]);
+ sec('ivNotifications',[['ivDiagSearch',n('inviteSearches')],['ivDiagCache',n('inviteCache')],['ivDiagTime',ms('inviteSearch')],['ivDiagSent',n('inviteSent')],['ivDiagErrors',n('inviteErrors')]]);
  corpo.append(el('h3',t('diagSizes')),el('small',t('diagSizeNote')));
  r.grupos.forEach((bytes,i)=>{const linha=el('div');linha.append(el('span',`${t('diagGroup')} ${i+1}: ${bytes===null?'—':(bytes/1024).toFixed(1)+' / 1024 KiB'}`));if(bytes!==null){const bar=el('progress');bar.max=1048576;bar.value=Math.min(bytes,bar.max);bar.style.width='100%';linha.append(bar);}corpo.append(linha);});
  };render();

@@ -1,0 +1,4 @@
+SplitRAO v38.4 — base v38.3.2
+Painel suspenso de notificações, alertas locais de orçamento geral acima de 100%, OK nas abas Pix/Segurança/Privacidade. Ciência local por conta, grupo e período; não sincroniza entre dispositivos. Uma volta ao limite precisa ser observada pelo aplicativo para rearmar o alerta. Sem novas consultas ou regras do Firebase. A edição de despesa já fecha após gravação local bem-sucedida na base e foi preservada.
+Validação: sintaxe JS e integridade do ZIP; não testado em navegador ou Firebase. Revisão visual ampla não validada; ajustes CSS concentrados no painel novo. Limitações de segurança do diretório continuam válidas.
+Testar: convite recebido/aceito/recusado, clique fora e Escape, orçamento exatamente 100% e acima, OK e recarga, retorno abaixo e novo excesso, troca de conta, visitante, temas e idiomas, configurações salvas e não salvas.

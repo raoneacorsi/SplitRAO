@@ -1,3 +1,4 @@
+import { criarConvites } from "./convites.js";
 import { lerVisitante, salvarVisitante, salvarMigracaoVisitante } from "./visitante.js";
 import { diagnostico as diag, instrumentarFirestore } from "./diagnostico.js";
 import { normalizarPix, payloadPix, desenharPix } from "./pix.js";
@@ -144,6 +145,15 @@ function normalizarTexto(str) {
 let currentLang = localStorage.getItem(LANG_STORAGE_KEY) || 'pt';
 if (!['pt', 'es', 'en'].includes(currentLang)) currentLang = 'pt';
 const { t, getNomeCategoriaTraduzido } = createTranslator(() => currentLang);
+const convites383 = criarConvites({db,auth,t,diag,onSnapshot,runTransaction,writeBatch,setDoc,modalSelecao,botaoV26,online:exigirOnline,nome:getNomeUsuarioEfetivo,foto:()=>contaPrefs.photo ?? currentUser?.photoURL,grupoAtual:getGrupoAtivo, alertasOrcamento:()=>modoVisitante?[]:Object.values(state.grupos).filter(g=>g&&!g.deleted).map(g=>{const r=calcularOrcamento(g);return {id:g.id,nome:g.nome,excedido:!!r&&Math.round(r.gasto*100)>Math.round(r.limite*100),periodo:r?JSON.stringify([r.o.tipo,r.periodo,r.o.limite]):'',valor:r?formatMoney(r.gasto-r.limite,moedaBase(g)):'',pct:r?new Intl.NumberFormat(currentLang,{maximumFractionDigits:1}).format(r.pct):''};}), abrirGrupo: id=>trocarGrupoAtivo(id,{abrirDetalhe:true}),aviso:avisoV364,aposAceitar:async id=>{
+ const uid=currentUser?.uid; if(!uid)return;
+ const snap=await getDocFromServer(getGroupDocRef(id)); if(currentUser?.uid!==uid||!snap.exists())return;
+ const data=snap.data(); const escolha=await modalSelecao(t('multiJoin'),(corpo,fechar)=>{const c=camposParticipante(corpo,participantesDisponiveis(data,uid));botaoV26(corpo,t('multiConfirm'),()=>{if(c.select.value!=='__selecionar__'&&c.input.value.trim())fechar({escolha:c.select.value,nome:c.input.value.trim()});});});
+ if(!escolha||currentUser?.uid!==uid)return;
+ const g=await ingressarGrupo(id,uid,escolha.escolha,escolha.nome); if(currentUser?.uid!==uid)return;
+ state.grupos[id]=cloudGroupsCache[id]=g; state.grupoAtivoId=id; salvarEstadoLocal(); assinarGrupoAtivo(id); abrirTelaDetalheGrupo(id);
+}});
+
 
 let currentUser = null;
 let currentUserName = localStorage.getItem(USER_NAME_STORAGE_KEY) || '';
@@ -1472,6 +1482,8 @@ function renderAuthUI() {
   const authGate = document.getElementById('auth-gate');
 
   document.body.classList.toggle("modo-visitante",modoVisitante);
+  document.getElementById('invite-bell383').classList.toggle('hidden',modoVisitante||!currentUser);
+  document.getElementById('conta-tab-privacy').classList.toggle('hidden',modoVisitante||!currentUser);
   if (modoVisitante) {
     loggedBox?.classList.remove("hidden");
     if(displayEmail) displayEmail.textContent=currentUserName+" · "+t("guest38");
@@ -1653,6 +1665,7 @@ async function processarSessaoAuth(user) {
     modoVisitante=false; visitantePronto=false;
     document.getElementById("btn-visitante38").disabled=true;
     fecharDiagnosticoV373?.();
+    convites383.reset();
     diag.sessao(null);
     unsubscribeGroupDoc?.(); unsubscribeGroupDoc = null;
     unsubscribeUserDoc?.(); unsubscribeUserDoc = null;
@@ -1677,6 +1690,7 @@ async function processarSessaoAuth(user) {
     cachePronto=false; servidorConfirmado=false; filaOffline=[]; cloudGroupsCache={};
     state={grupoAtivoId:DEFAULT_GROUP_ID,grupos:{}};
     if (currentUser) {
+      convites383.start(currentUser);
       // Não exibir nem persistir nomes de outra sessão antes de carregar o perfil.
       salvarNomeUsuarioLocal(currentUser.displayName || currentUser.email?.split('@')[0] || '');
       setSaveStatus('statusConnecting');
@@ -1713,6 +1727,7 @@ async function processarSessaoAuth(user) {
         renderAuthUI(); renderSeletorGrupos(); fimAbertura(true);
         void verificarArquivosAutomaticos();
         assinarPerfilUsuario(currentUser.uid);
+
         void sincronizarOffline();
         await processarConviteDaURL();
         await processarImportacaoPendenteSplitwise();
@@ -2483,11 +2498,12 @@ async function ativarCodigoV36(id) {
   await setDoc(doc(db, 'convitesGrupo', id), {createdBy: currentUser.uid, expiresAt: Date.now()+86400000-60000, groupName: state.grupos[id].nome, inviterName: getNomeUsuarioEfetivo().slice(0,120)});
 }
 async function compartilharConviteGrupo(linkPersonalizado = null) {
+  return compartilharLinkOriginal383(linkPersonalizado);
+}
+async function compartilharLinkOriginal383(linkPersonalizado = null) {
   const grupo = getGrupoAtivo();
-  if (!grupo && typeof linkPersonalizado !== "string") return;
-  if (typeof linkPersonalizado !== 'string') {
-    try { await ativarCodigoV36(grupo.id); } catch(e) { console.error(e); avisoV364(t('multiError')); return; }
-  }
+  const interno = typeof linkPersonalizado !== 'string';
+  if (interno && !grupo) return;
   const link = typeof linkPersonalizado === "string" ? linkPersonalizado : `${window.location.origin}${window.location.pathname}?grupo=${encodeURIComponent(grupo.id)}`;
   const modal = document.getElementById('modal-convite');
   const campo = document.getElementById('convite-link');
@@ -2501,10 +2517,28 @@ async function compartilharConviteGrupo(linkPersonalizado = null) {
   campo.value = link;
   feedback.textContent = '';
   compartilhar.classList.toggle('hidden', typeof navigator.share !== 'function');
+  const voltar=document.getElementById('invite-back383'), tabLink=document.getElementById('invite-link383');
+  const body=document.getElementById('invite-body383'), panel=document.getElementById('invite-link-panel383'), footer=document.getElementById('invite-footer383');
+  document.getElementById('invite-tabs383').classList.toggle('hidden',!interno);
+  let aberto=true, linkPronto=!interno, preparando=false;
+  async function aba(interna) {
+    voltar.setAttribute('aria-selected',String(interna)); tabLink.setAttribute('aria-selected',String(!interna));
+    body.classList.toggle('hidden',!interna); panel.classList.toggle('hidden',interna); footer.classList.toggle('hidden',interna);
+    if(!interna && !linkPronto && !preparando){
+      preparando=true; copiar.disabled=true; compartilhar.disabled=true; revogar.disabled=true;
+      try { await ativarCodigoV36(grupo.id); linkPronto=true; }
+      catch(e){if(aberto)feedback.textContent=t('multiError');}
+      finally {preparando=false;if(aberto){copiar.disabled=!linkPronto;compartilhar.disabled=!linkPronto;revogar.disabled=!linkPronto;}}
+    }
+  }
+  voltar.onclick=()=>void aba(true); tabLink.onclick=()=>void aba(false);
+  copiar.disabled=compartilhar.disabled=revogar.disabled=false;
   modal.classList.remove('hidden');
-  copiar.focus();
+  if(interno)convites383.mount(body,grupo); else body.replaceChildren();
+  void aba(interno);
 
   const fechar = () => {
+    aberto=false; body.replaceChildren(); voltar.onclick=tabLink.onclick=null;
     modal.classList.add('hidden');
     modal.removeEventListener('click', clicar);
     document.removeEventListener('keydown', teclado);
@@ -4977,6 +5011,7 @@ function renderTudo() {
   renderAreaDivisao();
   renderSaldosEAcertos();
   renderOrcamento();
+  convites383.atualizar();
   renderResumoGlobalUsuario();
   renderFiltroCategorias();
   renderHistorico();
@@ -5663,6 +5698,7 @@ function contaFechar() {
   for(const id of ['pix-key','pix-name','pix-city']) contaEl(id).value='';
   contaEl('pix-consent').checked=false;
   contaEl('learning-confirm').classList.add('hidden');
+  pixSnapshot384=null;
   contaSessao++;
   contaEl('modal-conta').classList.add('hidden');
   contaEl('conta-foto-input').value = '';
@@ -5739,7 +5775,11 @@ function contaAbaV363(aba) {
     b.setAttribute('aria-selected',String(ativo));
     contaEl('conta-panel-'+b.dataset.contaTab).classList.toggle('hidden',!ativo);
   }
-  contaEl('conta-salvar').classList.toggle('hidden',aba==='pix'||aba==='seg');
+  const especial=['pix','seg','privacy'].includes(aba);
+  contaEl('conta-salvar').classList.toggle('hidden',especial);
+  contaEl('conta-cancelar').dataset.i18n=especial?'ivOK384':'cancelBtn';
+  contaEl('conta-cancelar').textContent=t(contaEl('conta-cancelar').dataset.i18n);
+  if(aba==='privacy' && !modoVisitante) void convites383.privacy(contaEl('conta-panel-privacy'));
   contaEl('modal-conta').querySelector('.modal-box').scrollTop=0;
 }
 function mascaraPixV363() {
@@ -5770,7 +5810,14 @@ function initMinhaConta() {
   contaEl('learning-confirm-btn').onclick=async()=>{try{await aprendizadoV34?.limpar();atualizarAprendizadoV34();contaEl('learning-confirm').classList.add('hidden');void sincronizarAprendizadoV34();}catch(err){contaEl('conta-status').textContent=t('learningError');}};
 
   contaEl('btn-minha-conta').addEventListener('click', contaAbrir);
-  for (const id of ['conta-fechar','conta-cancelar']) contaEl(id).onclick = contaFechar;
+  for (const id of ['conta-fechar','conta-cancelar']) contaEl(id).onclick = async()=>{
+    if(contaOcupada||pixContaOcupada)return;
+    const aba=document.querySelector('[data-conta-tab][aria-selected="true"]')?.dataset.contaTab;
+    if(aba==='privacy'&&convites383.privacidadeOcupada())return;
+    const sujo=aba==='privacy'?convites383.privacidadeSuja():aba==='pix'&&pixSnapshot384!==null&&pixSnapshot384!==pixCampos384();
+    if(sujo&&!await janelaV364(t('ivDiscard384'),{confirmar:true,acao:'OK'}))return;
+    contaFechar();
+  };
   contaEl('modal-conta').onclick = e => { if(e.target === contaEl('modal-conta')) contaFechar(); };
   contaEl('conta-foto-btn').onclick = () => { if (!contaOcupada) contaEl('conta-foto-input').click(); };
   contaEl('conta-nome').oninput = contaRenderFoto;
@@ -5794,6 +5841,7 @@ function initMinhaConta() {
       contaSalvarPerfilLocal();
       contaRenderFoto(); contaAtualizarAvatar();
       status.textContent = t('accountPhotoSaved');
+      void convites383.refreshProfile().catch(console.warn);
     } catch (err) {
       if (mesmaSessao()) status.textContent = t('accountPhotoSaveError');
     } finally {
@@ -5840,6 +5888,7 @@ function initMinhaConta() {
         }
         renderTudo();
       }
+      void convites383.refreshProfile().catch(console.warn);
       contaOcupada = false; contaFechar();
       arquivoUltimaVerificacao=0; void verificarArquivosAutomaticos();
       if (falhas) avisoV364(t('accountNameSyncError'));
@@ -5927,6 +5976,7 @@ function initMinhaConta() {
         }
         for(const id of ids) tx.delete(doc(db,"pixGroups",id,"keys",uid));
         tx.delete(doc(db,"pixPrivate",uid));
+        tx.delete(doc(db,"publicProfiles",uid));
         tx.delete(perfilRef);
         return dataPerfil;
       });
@@ -6338,13 +6388,15 @@ function renderGraficos(){
 }
 
 // ===== 36.2. PIX — consentimento e acesso restrito ao grupo =====
+let pixSnapshot384=null;
+function pixCampos384(){return JSON.stringify([...['pix-type','pix-key','pix-name','pix-city'].map(id=>contaEl(id).value),contaEl('pix-consent').checked]);}
 async function carregarPixV362(uid,sessao){
  const el=contaEl; for(const id of ['pix-key','pix-name','pix-city'])el(id).value='';
  el('pix-consent').checked=false;el('pix-save').disabled=el('pix-remove').disabled=true;
  el('pix-status').textContent=t('accountLoading');
  try{const snap=await getDocFromServer(pixRefV362(uid));if(currentUser?.uid!==uid||contaSessao!==sessao)return;
  const p=snap.data();if(!p){el('pix-type').value='email';el('pix-name').value=el('conta-nome').value.trim().slice(0,25);}if(p){el('pix-type').value=p.tipo;el('pix-key').value=p.chave;el('pix-name').value=p.nome;el('pix-city').value=p.cidade;el('pix-consent').checked=true;}
- mascaraPixV363();el('pix-save').disabled=el('pix-remove').disabled=false;el('pix-status').textContent='';
+ mascaraPixV363();pixSnapshot384=pixCampos384();el('pix-save').disabled=el('pix-remove').disabled=false;el('pix-status').textContent='';
  }catch(e){if(currentUser?.uid===uid&&contaSessao===sessao)el('pix-status').textContent=t('pixUnavailable');}
 }
 async function salvarPixV362(remover){
@@ -6428,7 +6480,7 @@ function abrirSobreV371(){
  void modalSelecao(t('about371'),(corpo,fechar)=>{
   const topo=document.createElement('div');topo.style.textAlign='center';
   const logo=document.createElement('img');logo.src='icon-512.png';logo.alt='SplitRAO';logo.className='logo-badge brand-icon-img';logo.style.margin='0 auto';
-  const nome=document.createElement('h2');nome.textContent='SplitRAO';const versao=document.createElement('p');versao.textContent='v38.2.1';topo.append(logo,nome,versao);corpo.append(topo);
+  const nome=document.createElement('h2');nome.textContent='SplitRAO';const versao=document.createElement('p');versao.textContent='v38.4';topo.append(logo,nome,versao);corpo.append(topo);
   for(const [chave,textos] of [['aboutApp371',textosApp],['aboutAuthor371',textosAutor]]){const texto=textos[idioma]||textos.pt;if(!texto)continue;const h=document.createElement('h3');h.textContent=t(chave);const p=document.createElement('p');p.textContent=texto;corpo.append(h,p);}
   const link=document.createElement('a');link.className='btn-secondary';link.style.display='block';link.style.textAlign='center';link.href='./pix-qr-LICENSE.txt';link.target='_blank';link.rel='noopener noreferrer';link.textContent=t('licenses371')+' — QR Code';corpo.append(link);
   botaoV26(corpo,'OK',()=>fechar(true));
