@@ -2304,3 +2304,6 @@ html[data-theme="dark"] #modal-conta .conta-acao {color:#7dd3fc;}
 button > .ui-icon:not(:only-child), h2 > .ui-icon:not(:only-child), .exchange-title > .ui-icon { margin-inline-end:4px; }
 .dropdown-item > .ui-icon { margin-inline-end:0; }
 .btn-close > .ui-icon { display:block; }
+
+/* V36 — confirmação destrutiva */
+#v26-confirmar.v36-delete-confirm { background: var(--danger); color: #fff; }

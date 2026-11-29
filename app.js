@@ -5,7 +5,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc,
   getDoc, getDocFromServer,
-  setDoc,
+  setDoc, writeBatch, arrayUnion,
   onSnapshot,
   runTransaction, FieldPath, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -578,7 +578,7 @@ async function reservarNovoGrupo(grupo, uid = currentUser?.uid, participanteEsco
       if ((await tx.get(ref)).exists()) return false;
       tx.set(ref, { ...novo, members: { [uid]: true }, updatedAt: Date.now(), updatedBy: uid });
       return true;
-    });
+    }).catch(e => { if(e.code === 'permission-denied') return false; throw e; });
     if (reservado) return novo;
   }
   throw new Error('Group code unavailable');
@@ -959,10 +959,12 @@ function membrosReais(data) {
 }
 
 function atualizarMembros(tx, ref, data, membros) {
-  tx.update(ref, { members: { ...membros } });
-  for (const campo of Object.keys(data)) {
-    if (campo.startsWith('members.')) tx.update(ref, new FieldPath(campo), deleteField());
-  }
+  // Altera somente o próprio vínculo; preserva campos legados de terceiros.
+  const uid = currentUser.uid;
+  const mapa = {...(data.members || {})};
+  if (membros[uid]) mapa[uid] = true; else delete mapa[uid];
+  tx.update(ref, {members: mapa});
+  if (Object.hasOwn(data, 'members.' + uid)) tx.update(ref, new FieldPath('members.' + uid), deleteField());
 }
 
 async function ingressarGrupo(id, uid, escolha, nomeNovo) {
@@ -1250,7 +1252,7 @@ async function carregarGruposDoUsuario(userData) {
       }
     } catch (e) {
       console.warn(`Erro ao carregar grupo ${gid}:`, e);
-      if (state.grupos[gid]) {
+      if (e.code !== 'permission-denied' && state.grupos[gid]) {
         novosGrupos[gid] = normalizarEstruturaGrupo(gid, state.grupos[gid]);
       }
     }
@@ -2380,9 +2382,16 @@ async function excluirOuSairDoGrupo() {
 }
 
 // Abre o convite sem alertas do navegador; mantém o link original do grupo.
-function compartilharConviteGrupo(linkPersonalizado = null) {
+async function ativarCodigoV36(id) {
+  if (!exigirOnline()) throw new Error('Online required');
+  await setDoc(doc(db, 'convitesGrupo', id), {createdBy: currentUser.uid, expiresAt: Date.now()+7*86400000-60000});
+}
+async function compartilharConviteGrupo(linkPersonalizado = null) {
   const grupo = getGrupoAtivo();
   if (!grupo) return;
+  if (typeof linkPersonalizado !== 'string') {
+    try { await ativarCodigoV36(grupo.id); } catch(e) { console.error(e); alert(t('multiError')); return; }
+  }
   const link = typeof linkPersonalizado === "string" ? linkPersonalizado : `${window.location.origin}${window.location.pathname}?grupo=${encodeURIComponent(grupo.id)}`;
   const modal = document.getElementById('modal-convite');
   const campo = document.getElementById('convite-link');
@@ -2498,6 +2507,7 @@ async function criarConviteMultiplo() {
   });
   if (!ids) return;
   try {
+    for (const id of ids) await ativarCodigoV36(id);
     const codigo = crypto.randomUUID();
     await setDoc(doc(db, 'convitesMultiplos', codigo), { groupIds: ids, createdBy: currentUser.uid, expiresAt: Date.now() + 7*86400000 - 60000 });
     compartilharConviteGrupo(`${location.origin}${location.pathname}?convite=${codigo}`);
@@ -2593,10 +2603,25 @@ async function abrirConvites(params) {
   if (!ids.length) throw new Error('Empty invite');
   const uid = currentUser.uid, pendentes = [];
   for (const id of ids) {
-    const snap = await getDoc(getGroupDocRef(id));
+    let snap;
+    try { snap = await getDocFromServer(getGroupDocRef(id)); } catch(e) {
+      if (e.code !== 'permission-denied') throw e;
+      const aceite = await modalSelecao(t('joinCodeTitle'), (corpo, fechar) => {
+        const p = document.createElement('p'); p.textContent = t('secureJoinConfirm', {id}); corpo.append(p);
+        botaoV26(corpo, t('joinCodeSubmit'), () => fechar(true));
+      });
+      if (!aceite) continue;
+      if (currentUser?.uid !== uid) throw new Error('Session changed');
+      const lote = writeBatch(db);
+      lote.update(getGroupDocRef(id), new FieldPath('members', uid), true);
+      lote.update(getUserProfileRef(uid), {groupIds: arrayUnion(id), updatedAt: Date.now()});
+      await lote.commit();
+      snap = await getDocFromServer(getGroupDocRef(id));
+    }
     if (!snap.exists() || snap.data().deleted) throw new Error('Group unavailable');
     pendentes.push({ id, data: snap.data() });
   }
+  if (!pendentes.length) return;
   const escolhas = await modalSelecao(t('multiJoin'), (corpo, fechar) => {
     const campos = [];
     for (const {id,data} of pendentes) {
@@ -3328,10 +3353,34 @@ async function desfazerExclusaoLancamento() {
   }
 }
 
+// ===== 14A. CONFIRMAÇÃO DE EXCLUSÃO (V36) =====
+let exclusaoDialogoV36 = false;
+function solicitarExclusaoV36(item, grupo) {
+  return modalSelecao(t('deleteEntryTitle'), (corpo, fechar) => {
+    const p = document.createElement('p');
+    const val = formatMoney(getValorEmBRL(item, grupo), moedaBase(grupo));
+    p.textContent = item.tipo === 'pagamento' ? t('confirmDeletePayment', {from:item.de, to:item.para, val}) : t('confirmDeleteExpense', {desc:item.descricao || t('genericEntry'), val});
+    const data = document.createElement('p'); data.textContent = formatDateBR(item.data) || t('noDateLabel');
+    corpo.append(p, data);
+    const b = document.getElementById('v26-confirmar');
+    b.classList.add('v36-delete-confirm');
+    botaoV26(corpo, t('deleteEntryAction'), () => fechar(true));
+    document.getElementById('v26-cancelar').focus();
+  }).finally(() => document.getElementById('v26-confirmar').classList.remove('v36-delete-confirm'));
+}
+
 async function apagarLancamento(id) {
   if(gravandoLocal) return;
   const grupo = getGrupoAtivo();
-  const idx = grupo.gastos.findIndex(g => g.id === id);
+  let idx = grupo.gastos.findIndex(g => g.id === id);
+  if (idx < 0 || exclusaoDialogoV36) return;
+  const item = grupo.gastos[idx], uid = currentUser?.uid;
+  const assinatura = assinaturaMonetaria(item);
+  exclusaoDialogoV36 = true;
+  let aceitou;
+  try { aceitou = await solicitarExclusaoV36(item, grupo); } finally { exclusaoDialogoV36 = false; }
+  if (!aceitou || gravandoLocal || currentUser?.uid !== uid || getGrupoAtivo() !== grupo) return;
+  idx = grupo.gastos.findIndex(g => g.id === id && assinaturaMonetaria(g) === assinatura);
   if (idx < 0) return;
 
   if (undoPendente) {
@@ -4951,8 +5000,9 @@ function initListeners() {
   document.getElementById('menu-copiar-codigo')?.addEventListener('click', async () => {
     const id = state.grupoAtivoId;
     try {
+      await ativarCodigoV36(id);
       await navigator.clipboard.writeText(id);
-    } catch {}
+    } catch(e) { console.error(e); alert(t('multiError')); return; }
     const labelEl = document.getElementById('menu-codigo-label');
     if (labelEl) {
       const prevHTML = labelEl.innerHTML;

@@ -2,6 +2,10 @@ export const LANG_STORAGE_KEY = 'raodev_split_lang_v1';
 
 export const I18N = {
   pt: {
+    deleteEntryTitle: "Excluir lançamento",
+    deleteEntryAction: "Excluir",
+    secureJoinConfirm: "Entrar no grupo {id}? Você terá acesso aos dados do grupo. Depois, escolha seu participante.",
+
     statsSearch: "Pesquisar gasto...",
     statsTitle: "Gráficos",
     statsMonth: "Este mês",
@@ -417,6 +421,10 @@ export const I18N = {
     keepSignedInLabel: 'Manter-me conectado neste aparelho', 
   },
   es: {
+    deleteEntryTitle: "Eliminar registro",
+    deleteEntryAction: "Eliminar",
+    secureJoinConfirm: "¿Unirse al grupo {id}? Tendrás acceso a los datos del grupo. Después, elige tu participante.",
+
     statsSearch: "Buscar gasto...",
     statsTitle: "Gráficos",
     statsMonth: "Este mes",
@@ -832,6 +840,10 @@ export const I18N = {
     keepSignedInLabel: 'Mantener sesión iniciada en este dispositivo',
   },
   en: {
+    deleteEntryTitle: "Delete entry",
+    deleteEntryAction: "Delete",
+    secureJoinConfirm: "Join group {id}? You will gain access to the group data. Then select your participant.",
+
     statsSearch: "Search expenses...",
     statsTitle: "Charts",
     statsMonth: "This month",

@@ -1,11 +1,11 @@
 // 01. Versão e arquivos do cache
-const CACHE_NAME = 'splitrao-v35.4-icons';
+const CACHE_NAME = 'splitrao-v36';
 const ASSETS = [
   './',
   './index.html',
   './conversor.html',
   './style.css',
-  './app.js?v=35.4',
+  './app.js?v=36',
   './offline.js',
   './estatisticas.js',
   './categorias-learning.js',
