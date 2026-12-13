@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>SplitRAO</title>
+<script>
+  // GitHub Pages não oferece rewrites para os caminhos de idioma.
+  const url = new URL(location.href);
+  const locale = url.pathname.match(/\/(pt|en|es)\/?$/);
+  if (locale) {
+    url.pathname = url.pathname.slice(0, locale.index + 1);
+    url.searchParams.set('_splitrao_lang', locale[1]);
+    location.replace(url.href);
+  }
+</script>
+<p>Page not found.</p>
+</html>

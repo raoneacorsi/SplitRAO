@@ -8,29 +8,44 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>try{const t=localStorage.getItem('splitrao-theme')||'light';document.documentElement.dataset.theme=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}catch(e){}</script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/ocean.css?rev=3">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0284c7">
+  <meta name="theme-color" content="#123B56">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="SplitRAO">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" type="image/png" href="img/icon-192.png">
+  <link rel="apple-touch-icon" href="img/icon-192.png">
 </head>
 <body>
+  <aside id="legacy-recovery" class="app-container card" aria-labelledby="legacy-recovery-title">
+    <h2 id="legacy-recovery-title" data-i18n="legacyRecoveryTitle">Recuperar pendências</h2>
+    <p data-i18n="legacyRecoveryHint">Entre na conta original e confira o indicador de conexão e o sino. Se houver pendências, mantenha este endereço aberto até sincronizá-las ou revisá-las.</p>
+    <p data-i18n="legacyRecoveryVisitor">Grupos de visitante continuam disponíveis neste endereço e navegador.</p>
+    <a href="https://splitrao.com/" rel="noreferrer" data-i18n="legacyRecoveryContinue">Continuar para splitrao.com</a>
+  </aside>
   <main class="app-wrapper hidden" id="main-app">
     <div class="app-container">
 
       <!-- 01. Cabeçalho -->
       <header class="app-header">
         <div class="top-utility-bar">
+          <div class="brand-row">
+            <button type="button" id="ocean-sync-logo" data-i18n-aria-label="oceanRefreshSync" data-i18n-title="oceanRefreshSync"><img src="img/icon-512.png" alt="" class="logo-badge brand-icon-img"></button>
+            <div class="ocean-brand-copy"><h1>SplitRAO</h1><p data-i18n="oceanSlogan">Divisão inteligente de despesas</p></div>
+          </div>
           <div class="auth-bar" id="auth-bar">
-            <div id="user-logged-box" class="user-pill hidden">
-              <img id="user-avatar" class="user-avatar hidden" src="" alt="">
-              <span id="user-display-email">usuario@email.com</span>
-              <button type="button" id="offline-status" class="offline-status" aria-live="polite">…</button>
+            <div id="user-logged-box" class="hidden">
+              <div class="ocean-profile">
+                <button type="button" id="ocean-profile-shortcut" data-i18n-aria-label="oceanOpenProfile" data-i18n-title="oceanOpenProfile">
+                  <span id="user-initials" aria-hidden="true"></span>
+                  <img id="user-avatar" class="user-avatar hidden" alt="">
+                </button>
+                <span id="offline-status" class="offline-status" role="status"></span>
+              </div>
               <span class="save-status" id="save-status" title="Conectando à nuvem..."><svg class="ui-icon" data-icon="circle" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
-              <button type="button" id="btn-logout" class="btn-logout-sm" data-i18n="logoutBtn">Sair</button>
             </div>
           </div>
             <!-- 03. Menu global de configurações -->
@@ -56,7 +71,7 @@
                   <span><svg class="ui-icon" data-icon="phone" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
                   <span data-i18n="installApp">Instalar aplicativo</span>
                 </button>
-                <button type="button" id="btn-entrar-codigo-home" class="dropdown-item">
+                <button type="button" id="btn-entrar-codigo-home" class="dropdown-item hidden">
                   <span><svg class="ui-icon" data-icon="key" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
                   <span data-i18n="codeBtn">Código</span>
                 </button>
@@ -64,23 +79,17 @@
                   <span><svg class="ui-icon" data-icon="save" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
                   <span data-i18n="backupBtn">Backup geral</span>
                 </button>
+                <button type="button" id="btn-retomar-importacao" class="dropdown-item hidden"><span data-i18n="importResumeAction">Retomar importação</span></button>
                 <button type="button" id="btn-restaurar-backup" class="dropdown-item"><span><svg class="ui-icon" data-icon="folder" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="restoreBackup">Restaurar backup</span></button>
                 <button type="button" id="btn-logout-menu" class="dropdown-item danger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="logout" stroke-linecap="round" stroke-linejoin="round"></svg><span data-i18n="logoutBtn">Sair</span></button>
                 <button type="button" id="btn-sobre-v371" class="dropdown-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span data-i18n="about371">Sobre o SplitRAO</span></button>
                 <button type="button" id="btn-diagnostico-v373" class="dropdown-item hidden"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span data-i18n="diagTitle">Diagnóstico de desempenho</span></button>
-                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v38.4</div>
+                <div style="padding:8px 12px;text-align:center;font-size:11px;opacity:.65;pointer-events:none;">SplitRAO · v41.0</div>
               </div>
             </div>
             </div>
         </div>
 
-        <div class="brand-row">
-          <img src="icon-512.png" alt="SplitRAO" class="logo-badge brand-icon-img">
-          <div>
-            <h1>SplitRAO</h1>
-            <p data-i18n="appSubtitle">Divisão inteligente de despesas em tempo real</p>
-          </div>
-        </div>
       </header>
 
       <!-- 02. TELA 1: LISTA DE GRUPOS -->
@@ -94,8 +103,6 @@
           <div class="card-header-between" style="margin-bottom: 12px;">
             <h2 data-i18n="backToGroupsBtn">Grupos</h2>
 
-            <!-- Atalho para o Balanço Global -->
-            <button type="button" id="btn-balanco-global-atalho" class="btn-3dots btn-globo-home" data-i18n-title="globalBalanceBtn" data-i18n-aria-label="globalBalanceBtn" title="Balanço Global" aria-label="Balanço Global"><svg class="ui-icon" data-icon="globe" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button>
           </div>
 
           <div id="lista-grupos" class="groups-list" role="listbox" aria-label="Grupos" data-i18n-aria-label="backToGroupsBtn"></div>
@@ -113,13 +120,9 @@
 
       <!-- 05. TELA 2: DETALHES DO GRUPO ABERTO -->
       <section id="view-detalhe-grupo" class="app-view hidden">
-        <div class="group-detail-topbar">
-          <button type="button" id="btn-voltar-grupos" class="btn-back-groups">
-            ← <span data-i18n="backToGroupsBtn">Grupos</span>
-          </button>
-        </div>
 
         <!-- 06. Cartão Principal do Grupo + Participantes -->
+          <button type="button" id="ocean-back" class="btn-text ocean-back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span data-i18n="oceanBack">Voltar</span></button>
         <section class="card group-bar-card">
           <div class="group-hero-row">
             <div class="group-hero-title-wrap">
@@ -132,28 +135,26 @@
                 <h2 id="grupo-destaque-nome" class="group-hero-name" data-i18n="mainGroup">Grupo Principal</h2>
               </div>
             </div>
-
             <div id="saldo-grupo-cabecalho" class="saldo-grupo-cabecalho hidden" aria-live="polite"></div>
 
-            <!-- 07. Menu de 3 tracinhos (Ações do Grupo) -->
+            <!-- 07. Menu de ações do grupo -->
             <div class="menu-3dots-wrap" id="menu-3dots-wrap">
               <button type="button" id="btn-menu-3dots" class="btn-3dots" aria-expanded="false" aria-label="Menu de opções" data-i18n-aria-label="optionsMenu" title="Opções" data-i18n-title="optionsLabel">
-                <span></span>
-                <span></span>
-                <span></span>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
               </button>
 
               <div id="dropdown-3dots" class="dropdown-3dots hidden">
                 <button type="button" id="btn-moeda-grupo" class="dropdown-item"><span><svg class="ui-icon" data-icon="banknote" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="baseCurrency">Moeda padrão</span></button>
                 <button type="button" id="btn-renomear-grupo" class="dropdown-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="edit" stroke-linecap="round" stroke-linejoin="round"></svg><span data-i18n="renameGroupTitle">Editar nome do grupo</span></button>
                 <button type="button" id="menu-revogar-convite" class="dropdown-item"><svg class="ui-icon" data-icon="link" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="inviteRevoke361">Revogar convite</span></button>
-                <button type="button" id="menu-copiar-codigo" class="dropdown-item">
+                <button type="button" id="menu-copiar-codigo" class="dropdown-item hidden">
                   <span><svg class="ui-icon" data-icon="copy" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span>
-                  <span id="menu-codigo-label"><span data-i18n="copyCodeMenuLabel">Copiar código</span> (<code id="menu-codigo-valor">---</code>)</span>
+                  <span id="menu-codigo-label"><span data-i18n="copyCodeMenuLabel">Copiar código</span></span>
                 </button>
                 <div class="dropdown-divider"></div>
                 <button type="button" id="btn-exportar-csv" class="dropdown-item"><span><svg class="ui-icon" data-icon="file-down" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="exportExpenses">Exportar despesas (CSV)</span></button>
                 <button type="button" id="btn-backup-grupo" class="dropdown-item"><span><svg class="ui-icon" data-icon="save" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span><span data-i18n="groupBackup">Backup do grupo</span></button>
+                <button type="button" id="btn-relatorio" class="dropdown-item" data-i18n="reportBtn">Relatório</button>
                 <button type="button" id="btn-graficos-menu" class="dropdown-item"><svg class="ui-icon" data-icon="chart" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg><span data-i18n="statsTitle">Gráficos</span></button><button type="button" id="btn-orcamento-menu" class="dropdown-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="wallet" stroke-linecap="round" stroke-linejoin="round"></svg><span data-i18n="budgetConfigure">Configurar orçamento</span></button>
                 <button type="button" id="btn-arquivar-grupo" class="dropdown-item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="interface-42" stroke-linecap="round" stroke-linejoin="round"></svg><span id="arquivar-grupo-texto"></span></button>
                 <button type="button" id="btn-excluir-grupo" class="dropdown-item danger">
@@ -170,57 +171,52 @@
               <h3 data-i18n="sec1Title">Participantes do Grupo</h3>
             </div>
 
-            <div id="lista-pessoas" class="tags-container"></div>
-
-            <div class="participant-actions38">
-              <button type="button" id="btn-compartilhar-grupo" class="btn-invite-primary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6m-3-3h6"/><circle cx="9" cy="7" r="4"/></svg><span data-i18n="inviteLinkBtn"></span></button>
-              <button type="button" id="btn-toggle-sem-app" class="btn-secondary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M19 8v6m-3-3h6"/><circle cx="9" cy="7" r="4"/></svg><span data-i18n="addVirtualPersonBtn"></span></button>
+            <div class="ocean-people-rail">
+              <div id="lista-pessoas" class="tags-container"></div>
+              <button type="button" id="ocean-more-people" class="hidden" aria-haspopup="dialog"></button>
+              <button type="button" id="ocean-add-person" aria-haspopup="dialog" data-i18n-aria-label="guestAdd38" aria-label="Adicionar participante">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span data-i18n="guestAdd38"></span></button>
             </div>
 
             <div class="guest-only38 guest-call38"><p data-i18n="guestInviteHint381"></p><button type="button" class="guest-link381" id="btn-cadastro-grupo381" data-i18n="guestSignup38"></button></div>
-            <form id="form-pessoa" class="input-group-inline hidden">
-              <input type="text" id="nome-pessoa" data-i18n-placeholder="personPlaceholder" placeholder="Nome de quem não usa o app..." autocomplete="off">
-              <button type="submit" class="btn-secondary" data-i18n="addPersonConfirmBtn">Adicionar</button>
-            </form>
 
           </div>
         </section>
 
-        <!-- 09. Card: Saldos / Resumo e Acerto -->
-        <section class="card highlight-card" style="margin-top: 18px;">
+        <section id="ocean-compact-summary" class="card" aria-labelledby="ocean-compact-title">
           <div class="card-header-between">
-            <h2 data-i18n="sec3Title">Resumo e Acerto</h2>
-            <div class="header-btns-row resumo-acoes-v34">
-              <button type="button" id="btn-abrir-quitar" class="btn-success-sm" data-i18n="settleShort">💸 Quitar</button>
-              <button type="button" id="btn-relatorio" class="btn-primary-sm" data-i18n="reportBtn">📄 Relatório</button>
-              <button type="button" id="btn-orcamento-resumo" class="btn-secondary-sm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="wallet" stroke-linecap="round" stroke-linejoin="round"></svg><span data-i18n="budgetShort">Orçamento</span></button>
-            </div>
+            <h2 id="ocean-compact-title" data-i18n="oceanGroupSummary">Resumo do grupo</h2>
           </div>
-
-
-          <div id="orcamento-resumo" class="hidden"></div><details id="orcamento-categorias-resumo" class="orcamento-categorias hidden"><summary data-i18n="budgetCategories"></summary><div id="orcamento-categorias-barras"></div></details><div id="planejamento-v332" class="hidden"></div>
-          <div id="meu-saldo-box" class="meu-saldo-box hidden"></div>
-
-          <div class="divider"></div>
-
-          <ul id="lista-acertos" class="acertos-list"></ul>
+          <div class="ocean-compact-content">
+            <div class="ocean-compact-values">
+              <span data-i18n="oceanExpenseTotal">Total de despesas</span>
+              <strong id="total-grupo-badge">R$ 0,00</strong>
+            </div>
+            <div class="ocean-summary-chart"><button type="button" id="ocean-donut" data-i18n-aria-label="oceanCategoryChart" aria-label="Despesas por categoria · abrir gráficos"><svg viewBox="0 0 320 320" aria-hidden="true"></svg></button>
+            <ul id="ocean-chart-legend" class="ocean-chart-legend"></ul></div>
+          </div>
+          <div id="ocean-budget-summary" class="hidden"></div>
         </section>
 
         <!-- 10. Histórico -->
-        <section class="card" style="margin-top: 18px;">
+        <section id="ocean-history" class="card" tabindex="-1">
           <div class="card-header-between">
-            <h2 data-i18n="sec4Title">Histórico do Grupo</h2>
-            <span id="total-grupo-badge" class="total-badge">R$ 0,00</span>
+            <h2 data-i18n="oceanGroupExpenses">Despesas do grupo</h2>
           </div>
 
-          
+          <button type="button" id="btn-novo-gasto-grupo" class="fab-novo-gasto-home">
+            <span class="fab-plus" aria-hidden="true">+</span>
+            <span data-i18n="addExpenseExpandBtn">Incluir Novo Gasto</span>
+          </button>
+
           <div id="container-historico" style="margin-top: 14px;">
             <div class="filter-bar">
               <div class="filter-bar-left">
                 <label for="filtro-categoria" data-i18n="filterLabel">Filtrar:</label>
                 <select id="filtro-categoria" class="select-sm"></select>
               </div>
-              <div class="historico-acoes"><button type="button" id="btn-busca-historico" class="btn-secondary-sm" aria-expanded="false" aria-controls="busca-historico" data-i18n-aria-label="statsSearch" data-i18n-title="statsSearch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><button type="button" id="btn-graficos" class="btn-secondary-sm"><svg class="ui-icon" data-icon="chart" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg><span data-i18n="statsTitle">Gráficos</span></button></div>
+              <div class="historico-acoes"><button type="button" id="btn-busca-historico" class="btn-secondary-sm" aria-expanded="false" aria-controls="busca-historico" data-i18n-aria-label="statsSearch" data-i18n-title="statsSearch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button></div>
             </div>
 
             <div id="busca-historico" class="hidden"><input type="text" inputmode="search" id="busca-historico-input" data-i18n-placeholder="statsSearch" data-i18n-aria-label="statsSearch" autocomplete="off"></div>
@@ -228,12 +224,67 @@
           </div>
         </section>
 
-        <!-- 11. Botão Flutuante Novo Gasto (Dentro do Grupo) -->
-        <button type="button" id="btn-novo-gasto-grupo" class="fab-novo-gasto-home">
-          <span class="fab-plus">+</span>
-          <span data-i18n="addExpenseExpandBtn">Incluir Novo Gasto</span>
-        </button>
       </section>
+
+      <nav class="ocean-nav" id="ocean-nav" aria-label="Navegação principal" data-i18n-aria-label="oceanNavigation">
+        <button type="button" id="btn-voltar-grupos" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg><span data-i18n="oceanHome">Início</span></button>
+        <button type="button" id="ocean-nav-summary" disabled><svg class="ui-icon" data-icon="chart" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-i18n="oceanSummary">Resumo e acertos</span></button>
+        <button type="button" id="ocean-nav-budget" disabled><svg class="ui-icon" data-icon="wallet" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-i18n="budgetShort">Orçamento</span></button>
+        <button type="button" id="ocean-nav-profile"><svg class="ui-icon" data-icon="user" viewBox="0 0 24 24" aria-hidden="true"></svg><span data-i18n="accountTabProfile">Perfil</span></button>
+      </nav>
+
+      <section id="ocean-expense-details" class="ocean-page hidden" aria-labelledby="ocean-expense-title">
+        <div class="modal-box">
+          <header class="modal-header"><h2 id="ocean-expense-title" data-i18n="oceanExpenseDetails"></h2><button type="button" id="ocean-expense-back" class="btn-close"></button></header>
+          <div id="ocean-expense-content"></div>
+        </div>
+      </section>
+      <div id="ocean-summary" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ocean-detail-title">
+        <div class="modal-box ocean-finance-detail">
+          <div class="modal-header"><div class="ocean-settlement-heading"><h2 id="ocean-detail-title"></h2><p data-i18n="oceanSummary">Resumo e acertos</p></div>
+            <button type="button" id="ocean-summary-close" class="btn-close" data-i18n-aria-label="closeBtn" aria-label="Fechar">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="header-btns-row resumo-acoes-v34">
+              <button type="button" id="btn-abrir-quitar" ><svg class="ui-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="oceanAddSettlement">Adicionar quitação</span></button>
+              <button type="button" id="btn-orcamento-resumo" ><svg class="ui-icon" data-icon="wallet" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"></svg><span data-i18n="budgetShort">Orçamento</span></button>
+              <button type="button" id="ocean-detail-report" data-i18n="reportBtn">Relatório</button>
+              <button type="button" id="ocean-detail-graphs" ><svg class="ui-icon" data-icon="chart" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"></svg><span data-i18n="statsTitle">Gráficos e totais</span></button>
+            </div>
+            <div class="ocean-personal-settlements"><h3 data-i18n="oceanOwnSettlements">Seus acertos</h3><div id="meu-saldo-box" class="meu-saldo-box hidden"></div></div>
+            <details class="ocean-participant-balances"><summary data-i18n="oceanParticipantBalances">Saldos dos participantes</summary><dl id="ocean-balances"></dl></details>
+            <h3 class="ocean-group-settlements-title" data-i18n="oceanGroupSettlements">Acertos do grupo</h3><ul id="lista-acertos" class="acertos-list"></ul>
+            <section class="ocean-summary-budget"><div id="orcamento-resumo" class="hidden"></div><details id="orcamento-categorias-resumo" class="orcamento-categorias hidden"><summary data-i18n="budgetCategories"></summary><div id="orcamento-categorias-barras"></div></details></section>
+            <div id="planejamento-v332" class="hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <dialog id="ocean-all-people" class="ocean-person-dialog" aria-labelledby="ocean-all-title">
+        <div class="modal-header"><h2 id="ocean-all-title" data-i18n="sec1Title"></h2><form method="dialog"><button class="btn-close" data-i18n-aria-label="closeBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form></div>
+        <div id="ocean-all-list" class="modal-body tags-container"></div>
+      </dialog>
+      <dialog id="ocean-participant-menu" class="ocean-person-dialog" aria-labelledby="ocean-participant-name">
+        <div class="modal-header"><h2 id="ocean-participant-name"></h2>
+          <form method="dialog"><button type="submit" class="btn-close" aria-label="Fechar" data-i18n-aria-label="closeBtn">×</button></form>
+        </div>
+        <div class="modal-body ocean-person-choice">
+          <button type="button" id="ocean-participant-edit" class="btn-secondary"></button>
+          <button type="button" id="ocean-participant-remove" class="btn-secondary" data-i18n="removeLabel">Remover</button>
+        </div>
+      </dialog>
+
+      <div id="ocean-manual-person" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ocean-manual-title">
+        <div class="modal-box">
+          <div class="modal-header"><h2 id="ocean-manual-title" data-i18n="guestAdd38">Adicionar participante</h2>
+            <button type="button" id="ocean-manual-close" class="btn-close" aria-label="Fechar" data-i18n-aria-label="closeBtn">×</button>
+          </div>
+          <form id="form-pessoa">
+            <div class="modal-body"><input type="text" id="nome-pessoa" data-i18n-placeholder="personPlaceholder" data-i18n-aria-label="personPlaceholder" placeholder="Nome" autocomplete="off"></div>
+            <div class="modal-footer"><button type="submit" class="btn-primary" data-i18n="addPersonConfirmBtn">Adicionar</button></div>
+          </form>
+        </div>
+      </div>
 
       <!-- 12. Input oculto compartilhado para importar JSON -->
       <input type="file" id="input-restaurar-backup" accept=".json,application/json" hidden>
@@ -259,7 +310,7 @@
 
               <div class="form-group">
                 <div class="label-row">
-                  <label for="desc-gasto" data-i18n="whatPaidLabel">O que foi pago?</label>
+                  <label for="desc-gasto" data-i18n="oceanExpenseDescription">Descrição</label>
                   <div style="position: relative;">
                     <button type="button" id="btn-data-gasto" class="btn-date-picker">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="interface-45"></svg>
@@ -273,7 +324,9 @@
                     <input type="text" id="desc-gasto" data-i18n-placeholder="descPlaceholder" placeholder="Ex: Supermercado, Combustível, Jantar..." required>
                     <button type="button" id="btn-categoria" class="expense-category-trigger" aria-expanded="false" aria-controls="category-selector" aria-label="Categoria"></button>
                   </div>
-                  <div id="category-selector" class="category-grid expense-category-menu hidden"></div>
+                  <div id="category-selector" class="expense-category-menu ocean-category-picker hidden" role="group" data-i18n-aria-label="categoryLabel">
+                    <div id="categoria-grupos"></div>
+                  </div>
                 </div>
                 <span id="auto-cat-badge" class="auto-cat-badge hidden" data-i18n="autoDetectedTag">✨ Auto</span>
               </div>
@@ -291,7 +344,7 @@
                       <option value="BOB">BOB</option>
                       <option value="PEN">PEN</option>
                     <option value="GBP">GBP</option><option value="UYU">UYU</option><option value="PYG">PYG</option><option value="AUD">AUD</option><option value="CAD">CAD</option><option value="MXN">MXN</option><option value="JPY">JPY</option><option value="CHF">CHF</option><option value="COP">COP</option></select>
-                    <input type="number" id="valor-gasto" step="0.01" min="0.01" placeholder="0,00" required>
+                    <input type="number" id="valor-gasto" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00" required>
                   </div>
                 </div>
 
@@ -322,17 +375,13 @@
               </div>
 
               <div class="form-group">
-                <div class="label-row">
-                  <label data-i18n="splitModeLabel">Modo de divisão:</label>
-                  <button type="button" id="btn-todos" class="btn-text" data-i18n="toggleAllBtn">Selecionar todos</button>
-                </div>
-
                 <div class="split-mode-tabs" id="split-mode-tabs">
                   <button type="button" class="mode-tab active" data-mode="igual" data-i18n="modeEqual">⚖️ Igual</button>
                   <button type="button" class="mode-tab" data-mode="exato" data-i18n="modeExact">💲 Valor Exato</button>
                   <button type="button" class="mode-tab" data-mode="cotas" data-i18n="modeShares">📊 Por Cotas</button>
                 </div>
 
+                <div class="label-row ocean-split-heading"><span data-i18n="oceanSplitWith">Dividir com</span><button type="button" id="btn-todos" class="btn-text" data-i18n="toggleAllBtn">Selecionar todos</button></div>
                 <div id="area-divisao-dinamica" class="people-selector-box"></div>
 
                 <div id="split-feedback" class="split-feedback hidden"></div>
@@ -374,10 +423,25 @@
         <button type="button" id="btn-fechar-novo-grupo" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button>
       </div>
       <form id="form-novo-grupo">
+        <div id="novo-grupo-imagem" class="ocean-new-group-image hidden">
+          <label class="ocean-group-photo-tile" for="novo-grupo-imagem-input">
+            <img id="novo-grupo-imagem-previa" class="hidden" alt="">
+            <svg data-icon="camera" class="ui-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"></svg>
+            <span data-i18n="groupImageAdd"></span>
+          </label>
+          <input type="file" id="novo-grupo-imagem-input" accept="image/*" aria-describedby="novo-grupo-imagem-ajuda">
+          <small id="novo-grupo-imagem-ajuda" data-i18n="groupImageOptional"></small>
+          <button type="button" id="novo-grupo-imagem-remover" class="btn-secondary hidden" data-i18n="removeLabel"></button>
+          <span id="novo-grupo-imagem-erro" role="alert"></span>
+        </div>
         <div class="modal-body">
           <label id="novo-grupo-label" for="novo-grupo-nome"></label>
           <input type="text" id="novo-grupo-nome" style="width: 100%; margin-top: 10px;" autocomplete="off" required>
-<div id="novo-grupo-moeda-campo" class="form-group"><label data-i18n="baseCurrency">Moeda padrão</label><select id="novo-grupo-moeda" style="width:100%"><option value="BRL">BRL</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="ARS">ARS</option><option value="CLP">CLP</option><option value="BOB">BOB</option><option value="PEN">PEN</option><option value="GBP">GBP</option><option value="UYU">UYU</option><option value="PYG">PYG</option><option value="AUD">AUD</option><option value="CAD">CAD</option><option value="MXN">MXN</option><option value="JPY">JPY</option><option value="CHF">CHF</option><option value="COP">COP</option></select></div>
+<div id="novo-grupo-moeda-campo" class="form-group"><label for="novo-grupo-moeda" data-i18n="baseCurrency">Moeda padrão</label><select id="novo-grupo-moeda" style="width:100%"><option value="BRL">BRL</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="ARS">ARS</option><option value="CLP">CLP</option><option value="BOB">BOB</option><option value="PEN">PEN</option><option value="GBP">GBP</option><option value="UYU">UYU</option><option value="PYG">PYG</option><option value="AUD">AUD</option><option value="CAD">CAD</option><option value="MXN">MXN</option><option value="JPY">JPY</option><option value="CHF">CHF</option><option value="COP">COP</option></select></div>
+          <div id="google-consent-section" class="signup-consent hidden">
+          <label><input id="google-consent" type="checkbox" aria-describedby="google-consent-hint"><span data-i18n="signupPrivacyConsent"></span></label>
+          <small id="google-consent-hint" data-i18n="signupPrivacyHint"></small>
+        </div>
         </div>
         <div class="modal-footer">
           <button type="button" id="btn-cancelar-novo-grupo" class="btn-secondary" data-i18n="cancelBtn">Cancelar</button>
@@ -437,6 +501,9 @@
       <div class="modal-footer" id="invite-footer383">
         <button type="button" id="btn-revogar-convite-modal" class="btn-secondary" style="color:var(--danger)" data-i18n="inviteRevoke361">Revogar convite</button><button type="button" id="btn-cancelar-convite" class="btn-primary" style="width:auto;margin-top:0">OK</button>
       </div>
+      <div class="ocean-invite-alternative">
+        <button type="button" id="btn-toggle-sem-app" class="btn-text hidden" data-i18n="oceanManualPerson">Adicionar participante sem login</button>
+      </div>
     </div>
   </div>
 
@@ -466,25 +533,27 @@
       </div>
 
       <form id="form-quitar" class="modal-body">
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;" data-i18n="settleModalDesc">
+        <p class="ocean-settlement-intro" data-i18n="settleModalDesc">
           Registre uma transferência feita entre participantes para abater total ou parcialmente uma dívida.
         </p>
 
-        <div class="form-group">
+<div class="ocean-settlement-parties">        <div class="form-group">
           <label for="quitar-de" data-i18n="settleFromLabel">Quem pagou? (Devedor)</label>
           <select id="quitar-de" required></select>
         </div>
 
+        <span class="ocean-payment-direction" aria-hidden="true">→</span>
         <div class="form-group">
           <label for="quitar-para" data-i18n="settleToLabel">Pagou para quem? (Recebedor)</label>
           <select id="quitar-para" required></select>
         </div>
 
+</div>
         <div class="form-group">
-  <label for="quitar-valor" data-i18n="amountLabel">Valor</label>
+  <div class="label-row"><label for="quitar-valor" data-i18n="oceanSettlementAmount">Valor da quitação</label><div style="position:relative"><button type="button" id="btn-quitar-data" data-i18n-aria-label="paymentDate" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="interface-45"></svg><span id="label-quitar-data"></span></button><input type="date" id="quitar-data" class="hidden-date-input" required></div></div>
   <div class="currency-input-group">
-    <select id="quitar-moeda" class="currency-select"></select>
-    <input type="number" id="quitar-valor" min="0.01" step="0.01" placeholder="0,00" required>
+    <select id="quitar-moeda" data-i18n-aria-label="currencyLabel" class="currency-select"></select>
+    <input type="number" id="quitar-valor" inputmode="decimal" min="0.01" step="0.01" placeholder="0,00" required>
   </div>
 </div>
 
@@ -506,16 +575,12 @@
   <small id="quitar-cambio-status" class="exchange-status"></small>
 </div>
 
-        <div class="form-group">
-          <label for="quitar-data" data-i18n="paymentDate">Data</label>
-          <div style="position:relative"><button type="button" id="btn-quitar-data" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="interface-45"></svg><span id="label-quitar-data"></span></button><input type="date" id="quitar-data" class="hidden-date-input" required></div>
-        </div>
         <div class="form-group" style="margin-bottom: 0;">
           <label for="quitar-obs" data-i18n="settleNoteLabel">Observação (Opcional)</label>
           <input type="text" id="quitar-obs" data-i18n-placeholder="settleNotePlaceholder" placeholder="Ex: Pix parcial, Dinheiro...">
         </div>
 
-        <div class="modal-footer" style="margin: 20px -24px -24px; padding: 14px 24px;">
+        <div class="modal-footer" >
           <button type="button" id="btn-cancelar-quitar" class="btn-secondary" data-i18n="cancelBtn">Cancelar</button>
           <button type="submit" id="btn-confirmar-quitar" class="btn-success" data-i18n="confirmPaymentBtn">Confirmar Pagamento</button>
         </div>
@@ -524,20 +589,21 @@
   </div>
 
   <!-- 20. Modal de Relatório -->
-  <div id="modal-graficos" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title"><div class="modal-box"><div class="modal-header"><h2 id="stats-title" data-i18n="statsTitle"></h2><button type="button" id="stats-close" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body stats-body"><label data-i18n="budgetPeriod"></label><select id="stats-period"><option value="all" data-i18n="budgetTotal"></option><option value="month" data-i18n="statsMonth"></option><option value="last" data-i18n="statsLast"></option><option value="specific" data-i18n="statsSpecific"></option><option value="budget" data-i18n="statsBudget"></option><option value="custom" data-i18n="budgetCustom"></option></select><div id="stats-month-wrap" class="hidden"><input type="month" id="stats-month" aria-label="Month"></div><div id="stats-dates" class="hidden stats-grid"><label><span data-i18n="budgetStart"></span><input type="date" id="stats-start"></label><label><span data-i18n="budgetEnd"></span><input type="date" id="stats-end"></label></div><div class="stats-grid"><label><span data-i18n="statsPerson"></span><select id="stats-person"></select></label><label><span data-i18n="statsCategory"></span><select id="stats-category"></select></label></div><div id="stats-summary" class="stats-grid"></div><div class="stats-grid"><label><span data-i18n="statsAnalysis"></span><select id="stats-analysis"><option value="category" data-i18n="statsCategory"></option><option value="day" data-i18n="statsDay"></option><option value="week" data-i18n="statsWeek"></option><option value="month" data-i18n="statsMonthUnit"></option><option value="person" data-i18n="statsPerson"></option><option value="compare" data-i18n="statsCompare"></option></select></label><label><span data-i18n="statsFormat"></span><select id="stats-format"><option value="bar" data-i18n="statsBar"></option><option value="pie" data-i18n="statsPie"></option><option value="line" data-i18n="statsLine"></option></select></label></div><div id="stats-chart"></div><div class="stats-grid"><button type="button" class="btn-secondary-sm" id="stats-print" data-i18n="statsPrint"></button><button type="button" class="btn-secondary-sm" id="stats-share">WhatsApp</button></div></div></div></div></div>
+  <div id="modal-graficos" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title"><div class="modal-box ocean-stats-box"><div class="modal-header"><h2 id="stats-title" data-i18n="statsTitle"></h2><button type="button" id="stats-close" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body stats-body"><div id="stats-summary" class="stats-grid"></div><details id="ocean-other-totals"><summary data-i18n="oceanMoreTotals"></summary><div id="ocean-stats-secondary" class="stats-grid"></div></details><div id="ocean-stats-budget"></div><div id="ocean-stats-tabs" role="group" data-i18n-aria-label="statsAnalysis"><button type="button" data-stats-tab="category" data-i18n="statsCategory"></button><button type="button" data-stats-tab="person" data-i18n="statsPerson"></button><button type="button" data-stats-tab="month" data-i18n="oceanEvolution"></button></div><p id="stats-active-filters"></p><details id="ocean-stats-filters"><summary data-i18n="oceanFilters"></summary><div class="ocean-stats-fields"><label data-i18n="budgetPeriod"></label><select id="stats-period" data-i18n-aria-label="budgetPeriod"><option value="all" data-i18n="oceanAllPeriod"></option><option value="month" data-i18n="statsMonth"></option><option value="last" data-i18n="statsLast"></option><option value="specific" data-i18n="statsSpecific"></option><option value="year" data-i18n="oceanYear"></option><option value="budget" data-i18n="statsBudget"></option><option value="custom" data-i18n="budgetCustom"></option></select><div id="stats-month-wrap" class="hidden"><input type="month" id="stats-month" data-i18n-aria-label="statsSpecific"></div><label id="stats-year-wrap" class="hidden"><span data-i18n="oceanYear"></span><select id="stats-year"></select></label><div id="stats-dates" class="hidden stats-grid"><label><span data-i18n="budgetStart"></span><input type="date" id="stats-start"></label><label><span data-i18n="budgetEnd"></span><input type="date" id="stats-end"></label></div><div class="stats-grid"><label><span data-i18n="statsPerson"></span><select id="stats-person"></select></label><label><span data-i18n="statsCategory"></span><select id="stats-category"></select></label></div><div class="stats-grid"><label><span data-i18n="statsAnalysis"></span><select id="stats-analysis"><option value="category" data-i18n="statsCategory"></option><option value="day" data-i18n="statsDay"></option><option value="week" data-i18n="statsWeek"></option><option value="month" data-i18n="statsMonthUnit"></option><option value="year" data-i18n="oceanYear"></option><option value="person" data-i18n="statsPerson"></option><option value="compare" data-i18n="statsCompare"></option></select></label><label><span data-i18n="statsFormat"></span><select id="stats-format"><option value="bar" data-i18n="statsBar"></option><option value="pie" data-i18n="statsPie"></option><option value="line" data-i18n="statsLine"></option></select></label></div><button type="button" id="stats-clear" class="btn-secondary-sm" data-i18n="oceanClearFilters"></button></div></details><div id="stats-chart"></div><div class="stats-grid"><button type="button" class="btn-secondary-sm" id="stats-print" data-i18n="statsPrint"></button><button type="button" class="btn-secondary-sm" id="stats-share">WhatsApp</button></div></div></div></div></div>
   <div id="modal-relatorio" class="modal-overlay hidden">
     <div class="modal-box">
-      <div class="modal-header">
+      <div class="modal-header ocean-report-header">
+        <div class="report-print-brand"><img src="img/icon-192.png" alt="">SplitRAO</div>
         <h2 id="relatorio-titulo" data-i18n="expenseReport">Relatório de Despesas</h2>
+        <div class="ocean-report-actions">
+          <button type="button" id="btn-imprimir" class="btn-primary-sm" data-i18n="oceanSavePdf">Salvar PDF</button>
+          <button type="button" id="btn-copiar-texto" class="btn-secondary-sm" data-i18n="oceanCopyWhatsapp">Copiar WhatsApp</button>
+        </div>
         <button type="button" id="btn-fechar-modal" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button>
       </div>
 
       <div id="relatorio-conteudo" class="modal-body"></div>
 
-      <div class="modal-footer">
-        <button type="button" id="btn-copiar-texto" class="btn-secondary" data-i18n="copyWhatsAppBtn">📋 Copiar p/ WhatsApp</button>
-        <button type="button" id="btn-imprimir" class="btn-primary" style="width: auto; margin-top: 0;" data-i18n="printPdfBtn">🖨️ Imprimir / PDF</button>
-      </div>
     </div>
   </div>
 
@@ -546,53 +612,20 @@
     <div class="auth-gate-frame">
     <div class="auth-gate-card">
       <div class="lang-dropdown" id="lang-switcher-gate">
-        <button type="button" class="lang-current-btn" aria-expanded="false" aria-haspopup="listbox" title="Idioma" data-i18n-title="languageLabel">
-          <span class="lang-current-flag"></span>
-          <span class="lang-caret">▾</span>
+        <button type="button" class="lang-current-btn" aria-expanded="false" aria-controls="lang-menu-gate" title="Idioma" data-i18n-title="languageLabel">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+          <span class="lang-current-code">PT</span>
+          <svg class="lang-caret" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>
         </button>
-        <div class="lang-menu hidden" role="listbox">
-          <button type="button" class="lang-option active" data-lang="pt" title="Português (Brasil)">
-            <svg class="flag-icon" viewBox="0 0 28 20" width="20" height="14" aria-hidden="true">
-              <rect width="28" height="20" rx="2" fill="#009c3b"/>
-              <polygon points="14,2.5 25,10 14,17.5 3,10" fill="#ffdf00"/>
-              <circle cx="14" cy="10" r="4.2" fill="#002776"/>
-              <path d="M10.1,9.3 Q14,8.2 17.9,10.7" fill="none" stroke="#ffffff" stroke-width="0.9"/>
-            </svg>
-          </button>
-          <button type="button" class="lang-option" data-lang="es" title="Español (España)">
-            <svg class="flag-icon" viewBox="0 0 28 20" width="20" height="14" aria-hidden="true">
-              <rect width="28" height="20" rx="2" fill="#aa151b"/>
-              <rect y="5" width="28" height="10" fill="#f1bf00"/>
-              <rect x="6.5" y="7.5" width="3" height="4.5" rx="0.6" fill="#aa151b"/>
-            </svg>
-          </button>
-          <button type="button" class="lang-option" data-lang="en" title="English (USA)">
-            <svg class="flag-icon" viewBox="0 0 28 20" width="20" height="14" aria-hidden="true">
-              <rect width="28" height="20" rx="2" fill="#ffffff"/>
-              <g fill="#b22234">
-                <rect y="0" width="28" height="1.54"/>
-                <rect y="3.08" width="28" height="1.54"/>
-                <rect y="6.16" width="28" height="1.54"/>
-                <rect y="9.24" width="28" height="1.54"/>
-                <rect y="12.32" width="28" height="1.54"/>
-                <rect y="15.4" width="28" height="1.54"/>
-                <rect y="18.46" width="28" height="1.54"/>
-              </g>
-              <rect width="12.5" height="10.78" rx="1" fill="#3c3b6e"/>
-              <g fill="#ffffff">
-                <circle cx="2.5" cy="2.3" r="0.65"/><circle cx="6.25" cy="2.3" r="0.65"/><circle cx="10" cy="2.3" r="0.65"/>
-                <circle cx="4.35" cy="4.3" r="0.65"/><circle cx="8.15" cy="4.3" r="0.65"/>
-                <circle cx="2.5" cy="6.3" r="0.65"/><circle cx="6.25" cy="6.3" r="0.65"/><circle cx="10" cy="6.3" r="0.65"/>
-                <circle cx="4.35" cy="8.3" r="0.65"/><circle cx="8.15" cy="8.3" r="0.65"/>
-              </g>
-            </svg>
-          </button>
+        <div class="lang-menu hidden" id="lang-menu-gate">
+          <button type="button" class="lang-option" data-lang="pt" lang="pt" aria-pressed="false">Português</button>
+          <button type="button" class="lang-option" data-lang="en" lang="en" aria-pressed="false">English</button>
+          <button type="button" class="lang-option" data-lang="es" lang="es" aria-pressed="false">Español</button>
         </div>
       </div>
 
-
       <button type="button" id="btn-instalar-app-gate" class="btn-secondary hidden auth-install-top" data-i18n="installMobile">Instalar Aplicativo</button>
-      <img src="icon-512.png" alt="SplitRAO" class="logo-badge brand-icon-img" style="margin: 0 auto 12px; display: flex;">
+      <img src="img/icon-512.png" alt="SplitRAO" class="logo-badge brand-icon-img" style="margin: 0 auto 12px; display: flex;">
       <h1 style="text-align: center; font-size: 1.65rem; color: var(--primary);">SplitRAO</h1>
       <p style="text-align: center; font-size: 0.88rem; color: var(--text-muted); margin: 6px 0 20px;" data-i18n="authModalDesc">
         Entre para salvar seus grupos na nuvem e acessá-los automaticamente em qualquer aparelho.
@@ -647,6 +680,10 @@
           <span data-i18n="keepSignedInLabel">Manter-me conectado neste aparelho</span>
         </label>
 
+        <div id="auth-consent-section" class="signup-consent hidden">
+          <label><input id="auth-consent" type="checkbox" aria-describedby="auth-consent-hint"><span data-i18n="signupPrivacyConsent"></span></label>
+          <small id="auth-consent-hint" data-i18n="signupPrivacyHint"></small>
+        </div>
         <button type="submit" id="btn-submit-auth" class="btn-primary" data-i18n="authSubmitLoginBtn">Entrar na Conta</button>
 
 
@@ -674,34 +711,34 @@
   </div>
   <!-- 23. Minha conta: interface independente dos grupos -->
   <div id="modal-conta" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="conta-titulo">
-    <div class="modal-box" style="max-width:440px">
+    <div class="modal-box">
       <div class="modal-header"><h2 id="conta-titulo" data-i18n="accountTitle">Configurações</h2><button type="button" id="conta-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div>
       <form id="conta-form" novalidate>
-<div class="conta-tabs" role="tablist"><button type="button" role="tab" id="conta-tab-perfil" aria-controls="conta-panel-perfil" aria-selected="true" data-conta-tab="perfil"><svg class="ui-icon" data-icon="user" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabProfile"></span></button><button type="button" role="tab" id="conta-tab-prefs" aria-controls="conta-panel-prefs" aria-selected="false" data-conta-tab="prefs"><svg class="ui-icon" data-icon="sliders" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPrefs"></span></button><button type="button" role="tab" id="conta-tab-pix" aria-controls="conta-panel-pix" aria-selected="false" data-conta-tab="pix"><svg class="ui-icon" data-icon="wallet" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPix"></span></button><button type="button" role="tab" id="conta-tab-seg" aria-controls="conta-panel-seg" aria-selected="false" data-conta-tab="seg"><svg class="ui-icon" data-icon="shield" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabSecurity"></span></button><button type="button" role="tab" id="conta-tab-privacy" aria-controls="conta-panel-privacy" aria-selected="false" data-conta-tab="privacy"><svg class="ui-icon" data-icon="shield" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="ivPrivacy"></span></button></div><div class="modal-body conta-corpo"><section role="tabpanel" aria-labelledby="conta-tab-perfil" id="conta-panel-perfil" class="conta-panel">          <div class="conta-foto-area guest-hide381">
+<div class="conta-tabs" role="tablist"><button type="button" role="tab" id="conta-tab-perfil" aria-controls="conta-panel-perfil" aria-selected="true" data-conta-tab="perfil"><svg class="ui-icon" data-icon="user" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabProfile"></span></button><button type="button" role="tab" id="conta-tab-prefs" aria-controls="conta-panel-prefs" aria-selected="false" data-conta-tab="prefs"><svg class="ui-icon" data-icon="sliders" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPrefs"></span></button><button type="button" role="tab" id="conta-tab-pix" aria-controls="conta-panel-pix" aria-selected="false" data-conta-tab="pix"><svg class="ui-icon" data-icon="wallet" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span data-i18n="accountTabPix"></span></button><button type="button" role="tab" id="conta-tab-privacy" aria-controls="conta-panel-privacy" aria-selected="false" data-conta-tab="privacy"><svg class="ui-icon" data-icon="shield" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="ivPrivacy"></span></button></div><div class="modal-body conta-corpo"><section role="tabpanel" aria-labelledby="conta-tab-perfil" id="conta-panel-perfil" class="conta-panel">          <div class="conta-foto-area guest-hide381">
             <button type="button" id="conta-foto-btn" class="conta-foto" data-i18n-aria-label="accountPhoto"><img id="conta-foto-img" class="hidden" alt=""><span id="conta-iniciais"></span><span class="conta-camera" aria-hidden="true"><svg class="ui-icon" data-icon="camera" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></span></button>
             <input id="conta-foto-input" type="file" accept="image/*" hidden>
             <button type="button" id="conta-remover-foto" class="conta-link" data-i18n="accountRemovePhoto">Remover foto</button>
             <small id="conta-data"></small>
           </div>
-          <div class="form-group"><label for="conta-nome" data-i18n="accountName">Nome</label><input id="conta-nome" type="text" maxlength="100" required autocomplete="name"></div>
+          <div class="form-group"><label for="conta-nome" data-i18n="accountName">Nome</label><input id="conta-nome" type="text" required autocomplete="name"></div>
           <div class="form-group guest-hide381"><label for="conta-email" data-i18n="emailLabel">E-mail</label><input id="conta-email" type="email" readonly></div>
-<div class="guest-only38 guest-call38"><p data-i18n="guestInviteHint381"></p><button type="button" class="guest-link381" id="btn-cadastro-config381" data-i18n="guestSignup38"></button><button type="button" class="guest-link381" id="btn-transferir-config3821" data-i18n="guestTransferExisting3821"></button></div></section><section role="tabpanel" aria-labelledby="conta-tab-prefs" id="conta-panel-prefs" class="conta-panel hidden">          <div class="form-group"><label for="conta-idioma" data-i18n="languageLabel">Idioma</label><select id="conta-idioma"><option value="pt">Português</option><option value="es">Español</option><option value="en">English</option></select></div>
+<div class="guest-only38 guest-call38"><p data-i18n="guestInviteHint381"></p><button type="button" class="guest-link381" id="btn-cadastro-config381" data-i18n="guestSignup38"></button><button type="button" class="guest-link381" id="btn-transferir-config3821" data-i18n="guestTransferExisting3821"></button></div><section id="conta-security" class="ocean-account-security"><h3 data-i18n="oceanSecurity"></h3>          <button type="button" id="conta-senha-abrir"><svg class="ui-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-i18n="accountPassword">Alterar senha</span></button>
+          <button type="button" id="conta-reset"><svg class="ui-icon" data-icon="mail" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="forgotPassBtn">Esqueci a senha</span></button>
+          <button type="button" id="conta-sair"><svg class="ui-icon" data-icon="logout" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="logoutBtn">Sair</span></button>
+          <button type="button" id="conta-excluir-abrir" class="conta-link conta-excluir-link"><svg class="ui-icon" data-icon="trash" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"></svg><span data-i18n="accountDelete">Excluir conta</span></button>
+</section></section><section role="tabpanel" aria-labelledby="conta-tab-prefs" id="conta-panel-prefs" class="conta-panel hidden">          <div class="form-group"><label for="conta-idioma" data-i18n="languageLabel">Idioma</label><select id="conta-idioma"><option value="pt">Português</option><option value="es">Español</option><option value="en">English</option></select></div>
           <div class="form-group"><label for="conta-moeda" data-i18n="accountCurrency">Moeda preferencial</label><select id="conta-moeda"></select></div>
           <div class="form-group"><label for="conta-tema" data-i18n="accountTheme">Tema</label><select id="conta-tema"><option value="light" data-i18n="accountLight">Claro</option><option value="dark" data-i18n="accountDark">Escuro</option><option value="auto" data-i18n="accountAuto">Automático</option></select></div>
           <div class="divider"></div>
-          <div class="form-group arquivo-prefs"><strong data-i18n="archivePrefs">Preferências de grupos</strong><label class="arquivo-check"><input type="checkbox" id="conta-auto-arquivo"><span data-i18n="archiveAuto">Arquivamento automático</span></label><small data-i18n="archiveAutoHint">Somente grupos totalmente quitados.</small><div id="conta-auto-periodo" class="hidden"><label for="conta-auto-dias" data-i18n="archivePeriod">Período sem movimentação</label><select id="conta-auto-dias"><option value="30" data-i18n="archiveDays30">30</option><option value="60" data-i18n="archiveDays60">60</option><option value="90" data-i18n="archiveDays90">90</option><option value="180" data-i18n="archiveDays180">180</option><option value="365" data-i18n="archiveDays365">365</option></select><small data-i18n="archiveReactivate">Novas movimentações reativam grupos arquivados automaticamente.</small></div></div>
-          <div class="form-group arquivo-prefs"><strong data-i18n="learningTitle"></strong><label class="arquivo-check"><input type="checkbox" id="learning-enabled"><span data-i18n="learningEnable"></span></label><small data-i18n="learningHint"></small><div><span data-i18n="learningCount"></span>: <strong id="learning-count">0</strong></div><button type="button" class="conta-link conta-excluir-link" id="learning-clear" data-i18n="learningClear"></button><div id="learning-confirm" class="hidden"><p data-i18n="learningConfirm"></p><button type="button" class="btn-secondary-sm" id="learning-cancel" data-i18n="cancelBtn"></button> <button type="button" class="btn-secondary-sm" id="learning-confirm-btn" data-i18n="learningClear"></button></div></div>
-</section><section role="tabpanel" aria-labelledby="conta-tab-pix" id="conta-panel-pix" class="conta-panel hidden">          <div class="pix-settings"><strong data-i18n="pixTitle">Minha chave Pix</strong>
+          <div class="form-group arquivo-prefs"><strong data-i18n="archivePrefs">Preferências de grupos</strong><label class="arquivo-check"><input type="checkbox" role="switch" id="conta-auto-arquivo"><span data-i18n="archiveAuto">Arquivamento automático</span></label><small data-i18n="archiveAutoHint">Somente grupos totalmente quitados.</small><div id="conta-auto-periodo" class="hidden"><label for="conta-auto-dias" data-i18n="archivePeriod">Período sem movimentação</label><select id="conta-auto-dias"><option value="30" data-i18n="archiveDays30">30</option><option value="60" data-i18n="archiveDays60">60</option><option value="90" data-i18n="archiveDays90">90</option><option value="180" data-i18n="archiveDays180">180</option><option value="365" data-i18n="archiveDays365">365</option></select><small data-i18n="archiveReactivate">Novas movimentações reativam grupos arquivados automaticamente.</small></div></div>
+          <div class="form-group arquivo-prefs"><strong data-i18n="learningTitle"></strong><label class="arquivo-check"><input type="checkbox" role="switch" id="learning-enabled"><span data-i18n="learningEnable"></span></label><small data-i18n="learningHint"></small><div><span data-i18n="learningCount"></span>: <strong id="learning-count">0</strong></div><button type="button" class="conta-link conta-excluir-link" id="learning-clear" data-i18n="learningClear"></button><div id="learning-confirm" class="hidden"><p data-i18n="learningConfirm"></p><button type="button" class="btn-secondary-sm" id="learning-cancel" data-i18n="cancelBtn"></button> <button type="button" class="btn-secondary-sm" id="learning-confirm-btn" data-i18n="learningClear"></button></div></div>
+</section><section role="tabpanel" aria-labelledby="conta-tab-pix" id="conta-panel-pix" class="conta-panel hidden">          <div class="pix-settings"><strong data-i18n="oceanPixData"></strong><p class="ocean-settings-hint" data-i18n="oceanPixIntro"></p>
           <div class="form-group"><label for="pix-type" data-i18n="pixType"></label><select id="pix-type"><option value="email">E-mail</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="telefone" data-i18n="pixPhone"></option><option value="aleatoria" data-i18n="pixRandom"></option></select></div>
           <div class="form-group"><label for="pix-key" data-i18n="pixKey"></label><input type="text" id="pix-key" maxlength="77" autocomplete="off"></div>
           <div class="form-group"><label for="pix-name" data-i18n="pixName"></label><input type="text" id="pix-name" maxlength="25" autocomplete="off"></div>
           <div class="form-group"><label for="pix-city" data-i18n="pixCity"></label><input type="text" id="pix-city" maxlength="15" autocomplete="address-level2"><small data-i18n="pixCityHint"></small></div>
-          <label class="arquivo-check"><input type="checkbox" id="pix-consent"><span data-i18n="pixConsent"></span></label><small data-i18n="pixHint"></small>
-          <div class="pix-actions"><button type="button" id="pix-save" class="btn-primary" data-i18n="pixSave" disabled></button><button type="button" id="pix-remove" class="btn-secondary-sm" data-i18n="pixRemove" disabled></button></div><small id="pix-status" role="status"></small></div>
-</section><section role="tabpanel" aria-labelledby="conta-tab-seg" id="conta-panel-seg" class="conta-panel hidden">          <button type="button" class="conta-link conta-acao" id="conta-senha-abrir" data-i18n="accountPassword">Alterar senha</button>
-          <button type="button" class="conta-link conta-acao" id="conta-reset" data-i18n="forgotPassBtn">Esqueci a senha</button>
-          <button type="button" class="conta-link conta-acao" id="conta-sair" data-i18n="logoutBtn">Sair</button>
-          <button type="button" id="conta-excluir-abrir" class="conta-link conta-excluir-link" data-i18n="accountDelete">Excluir conta</button>
+          <label class="arquivo-check"><input type="checkbox" role="switch" id="pix-consent"><span data-i18n="pixConsent"></span></label><small data-i18n="pixHint"></small>
+          <div class="pix-actions"><button type="button" id="pix-save" class="btn-primary" data-i18n="accountSave" disabled></button><button type="button" id="pix-remove" class="btn-secondary-sm" data-i18n="pixRemove" disabled></button></div><small id="pix-status" role="status"></small></div>
 </section><section role="tabpanel" aria-labelledby="conta-tab-privacy" id="conta-panel-privacy" class="conta-panel hidden"></section>          <p id="conta-status" role="status" class="conta-status"></p>
 </div>
         <div class="modal-footer"><button type="button" id="conta-cancelar" class="btn-secondary" data-i18n="cancelBtn">Cancelar</button><button type="submit" id="conta-salvar" class="btn-primary" style="width:auto;margin-top:0" data-i18n="accountSave">Salvar alterações</button></div>
@@ -740,11 +777,15 @@
     <div class="modal-body install-steps" id="install-steps"></div>
     <div class="modal-footer"><button type="button" class="btn-secondary" id="install-ok" data-i18n="closeBtn">Fechar</button></div>
   </dialog>
-<div id="modal-orcamento" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="orcamento-titulo"><div class="modal-box"><div class="modal-header"><h2 id="orcamento-titulo" data-i18n="budgetConfigure">Configurar orçamento</h2><button type="button" id="orcamento-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><form id="orcamento-form"><div class="modal-body orcamento-form"><label for="orcamento-valor" id="orcamento-label"></label><input id="orcamento-valor" type="number" min="0.01" step="0.01" inputmode="decimal"><label for="orcamento-tipo" data-i18n="budgetPeriod"></label><select id="orcamento-tipo"><option value="total" data-i18n="budgetTotal"></option><option value="week" data-i18n="budgetWeek"></option><option value="month" data-i18n="budgetMonth"></option><option value="custom" data-i18n="budgetCustom"></option></select><div id="orcamento-datas" class="hidden"><div class="plan-date"><label for="orcamento-inicio" data-i18n="budgetStart"></label><div class="orcamento-data"><button type="button" id="btn-orcamento-inicio" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="interface-46"></svg><span id="label-orcamento-inicio"></span></button><input type="date" id="orcamento-inicio" class="hidden-date-input"></div></div><div class="plan-date"><label for="orcamento-fim" data-i18n="budgetEnd"></label><div class="orcamento-data"><button type="button" id="btn-orcamento-fim" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="interface-46"></svg><span id="label-orcamento-fim"></span></button><input type="date" id="orcamento-fim" class="hidden-date-input"></div></div></div><details id="orcamento-categorias-config" class="orcamento-categorias"><summary data-i18n="budgetCategories"></summary><p data-i18n="budgetCategoryHint"></p><div id="orcamento-categorias-campos"></div><p id="orcamento-cat-soma"></p><p id="orcamento-cat-aviso" class="hidden" data-i18n="budgetCategoryWarning"></p></details><details class="orcamento-categorias"><summary data-i18n="planTitle"></summary><p data-i18n="planLocal"></p><label class="plan-check"><input type="checkbox" id="plan-forecast"><span data-i18n="planForecast"></span></label></details><p data-i18n="budgetShared"></p><p id="orcamento-erro" role="alert"></p></div><div class="modal-footer"><button type="button" id="orcamento-remover" class="btn-secondary" data-i18n="budgetDisable"></button><button type="submit" id="orcamento-salvar" class="btn-primary" style="width:auto;margin-top:0" data-i18n="budgetSave"></button></div></form></div></div>
+<div id="modal-orcamento" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="orcamento-titulo"><div class="modal-box"><div class="modal-header"><h2 id="orcamento-titulo" data-i18n="budgetConfigure">Configurar orçamento</h2><button type="button" id="orcamento-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><form id="orcamento-form"><div class="modal-body orcamento-form"><label for="orcamento-valor" id="orcamento-label"></label><input id="orcamento-valor" type="number" min="0.01" step="0.01" inputmode="decimal"><label for="orcamento-tipo" data-i18n="budgetPeriod"></label><select id="orcamento-tipo"><option value="total" data-i18n="budgetTotal"></option><option value="week" data-i18n="budgetWeek"></option><option value="month" data-i18n="budgetMonth"></option><option value="custom" data-i18n="budgetCustom"></option></select><div id="orcamento-datas" class="hidden"><div class="plan-date"><label for="orcamento-inicio" data-i18n="budgetStart"></label><div class="orcamento-data"><button type="button" id="btn-orcamento-inicio" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="interface-46"></svg><span id="label-orcamento-inicio"></span></button><input type="date" id="orcamento-inicio" class="hidden-date-input"></div></div><div class="plan-date"><label for="orcamento-fim" data-i18n="budgetEnd"></label><div class="orcamento-data"><button type="button" id="btn-orcamento-fim" class="btn-date-picker"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="interface-46"></svg><span id="label-orcamento-fim"></span></button><input type="date" id="orcamento-fim" class="hidden-date-input"></div></div></div><details id="orcamento-categorias-config" class="orcamento-categorias"><summary data-i18n="budgetCategories"></summary><p data-i18n="budgetCategoryHint"></p><div id="orcamento-categorias-campos"></div><p id="orcamento-cat-soma"></p><p id="orcamento-cat-aviso" class="hidden" data-i18n="budgetCategoryWarning"></p></details><section class="ocean-forecast"><label class="plan-check ocean-invite-switch"><strong data-i18n="planForecast"></strong><input type="checkbox" id="plan-forecast" role="switch"></label><p data-i18n="oceanForecastExplanation"></p><p data-i18n="oceanForecastPeriod"></p><small data-i18n="planLocal"></small></section><p data-i18n="budgetShared"></p><p id="orcamento-erro" role="alert"></p></div><div class="modal-footer"><button type="button" id="orcamento-remover" class="btn-secondary" data-i18n="budgetDisable"></button><button type="submit" id="orcamento-salvar" class="btn-primary" style="width:auto;margin-top:0" data-i18n="budgetSave"></button></div></form></div></div>
 <!-- Confirmação de desativação do orçamento -->
 <div id="modal-orcamento-desativar" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="orcamento-desativar-titulo" aria-describedby="orcamento-desativar-texto"><div class="modal-box"><div class="modal-header"><h2 id="orcamento-desativar-titulo" data-i18n="budgetConfirmDisable"></h2><button type="button" id="orcamento-desativar-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body"><p id="orcamento-desativar-texto" data-i18n="budgetDisableMessage"></p></div><div class="modal-footer"><button type="button" id="orcamento-desativar-cancelar" class="btn-secondary" data-i18n="cancelBtn"></button><button type="button" id="orcamento-desativar-confirmar" class="btn-primary" style="width:auto;margin-top:0;background:#b91c1c;color:#fff" data-i18n="budgetDisable"></button></div></div></div>
 <div id="modal-aviso-v33" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="aviso-v33-titulo"><div class="modal-box"><div class="modal-header"><h2 class="aviso-v33-heading"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-icon="interface-47" stroke-linecap="round" stroke-linejoin="round"></svg><span id="aviso-v33-titulo"></span></h2><button type="button" id="aviso-v33-fechar" class="btn-close" data-i18n-aria-label="closeBtn"><svg class="ui-icon" data-icon="x" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg></button></div><div class="modal-body"><p id="aviso-v33-texto"></p></div><div class="modal-footer"><button type="button" id="aviso-v33-ok" class="btn-primary" data-i18n="budgetOK">Entendi</button></div></div></div>
-  <script type="module" src="app.js?v=38.4"></script>
+  <script type="module">
+    import { mostrarAmbienteDeTeste } from './js/environment.js';
+    mostrarAmbienteDeTeste();
+  </script>
+  <script type="module" src="js/app.js?v=v41.0&amp;rev=1"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
