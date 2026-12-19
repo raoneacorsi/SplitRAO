@@ -1,0 +1,4 @@
+#legacy-recovery .bridge-legal-notice { display: none; }
+html:lang(pt) #legacy-recovery .bridge-legal-notice[lang="pt"],
+html:lang(en) #legacy-recovery .bridge-legal-notice[lang="en"],
+html:lang(es) #legacy-recovery .bridge-legal-notice[lang="es"] { display: block; }

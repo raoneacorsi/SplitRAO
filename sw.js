@@ -1,11 +1,12 @@
 // 01. Versão e arquivos do cache
 const VERSION = 'v41.0';
-const CACHE_NAME = `splitrao-recovery-${VERSION}-rev1`;
+const CACHE_NAME = `splitrao-recovery-${VERSION}-rev2`;
 // A revisão do módulo evita reutilizar a URL antiga enquanto o worker anterior ainda controla a página.
 const APP_ASSET = `./js/app.js?v=${VERSION}&rev=1`;
 const ASSETS = [
   './',
   './index.html',
+  './aviso-ponte.css',
   './conversor.html',
   './css/style.css',
   './css/ocean.css?rev=3',
